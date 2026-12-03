@@ -29,7 +29,7 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 OVERTIME_ENDPOINT = "employee-overtime-predictor"
 VESSEL_ENDPOINT = "vessel_delay_predictor"
-GENIE_SPACE_ID = os.getenv("GENIE_SPACE_ID", "01f1c7b251aa12e3ba2411c717833019")
+GENIE_SPACE_ID = os.getenv("GENIE_SPACE_ID", "01f1ef13334e1edf96631f2a396972fb")
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID")
 
 # Design tokens: warm ivory + plum + amber
