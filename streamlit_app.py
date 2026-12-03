@@ -51,7 +51,7 @@ SEQ_SCALE = [SKY_200, SKY_400, SKY_600, SKY_900]
 # ---------------------------------------------------------------------------
 # Styles
 # ---------------------------------------------------------------------------
-st.markdown(f"""
+st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 :root { color-scheme: light; }
