@@ -34,11 +34,11 @@ WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID")
 
 # Design tokens: warm ivory + plum + amber
 SKY_900 = "#3B1D5A"
-SKY_700 = "#5B2A86"
-SKY_600 = "#7C3AED"
-SKY_400 = "#A78BFA"
-SKY_200 = "#DDD6FE"
-SKY_50 = "#F5F0FF"
+SKY_700 = "#3D8798"
+SKY_600 = "#69B6C5"
+SKY_400 = "#91CDD6"
+SKY_200 = "#C6E7EA"
+SKY_50 = "#EAF6F7"
 GRAY_900 = "#282333"
 GRAY_700 = "#514A5F"
 GRAY_500 = "#777184"
@@ -59,6 +59,7 @@ html,body,.stApp,button,input,textarea,select { font-family:Inter,system-ui,sans
 [data-testid="stHeader"] { background:rgba(23,36,58,.82); backdrop-filter:blur(12px); }
 [data-testid="stAppViewContainer"] { background:transparent; }
 .block-container { max-width:1500px; padding:1.55rem 2.1rem 3rem; }
+[data-testid="stHorizontalBlock"] { gap:1.2rem; }
 h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] { background:#111C2D; border-right:1px solid #2D405B; }
 [data-testid="stSidebar"] .block-container { padding:1rem .9rem 2rem; }
@@ -76,13 +77,13 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#FFFFFF; font-weight:700; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
-.page-header { border:1px solid #3A506D; border-top:2px solid #D94B50; border-radius:12px; padding:19px 22px; margin:0 0 21px; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
+.page-header { border:1px solid #3A506D; border-radius:16px; padding:19px 22px; margin:0 0 21px; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
 .crumb { color:#A4B4C8; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
 .page-header h1 { color:#F4F7FB; font-size:1.72rem; font-weight:800; margin:0; }
 .page-header p { color:#B8C8DA; margin-top:6px; }
 .kpi { background:rgba(35,53,78,.94); border:1px solid #3A506D; border-radius:11px; padding:16px 17px; min-height:106px; box-shadow:0 7px 20px rgba(5,14,27,.13); }
 .kpi-label { color:#AABBD0; } .kpi-value { color:#F5F8FC; font-size:1.65rem; font-weight:800; } .kpi-sub { color:#91A4BC; }
-.kpi.accent { border-top:3px solid #D94B50; }
+.kpi.accent { border-top:1px solid #3A506D; }
 .section-title { color:#F0F4FA; font-weight:750; } .section-sub { color:#91A4BC; }
 [data-testid="stVerticalBlockBorderWrapper"] { background:rgba(31,48,72,.94); border:1px solid #394F6C !important; border-radius:12px; box-shadow:0 7px 22px rgba(5,14,27,.12); }
 hr { border-color:#344A66; }
@@ -256,13 +257,13 @@ def style_fig(fig, height=320):
         margin=dict(l=8, r=8, t=8, b=8),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, system-ui, sans-serif", size=12, color=GRAY_700),
+        font=dict(family="Inter, system-ui, sans-serif", size=12, color="#C3D0DE"),
         legend=dict(orientation="h", y=-0.2, title=None),
-        hoverlabel=dict(bgcolor="#ffffff", bordercolor=GRAY_300, font_color=GRAY_900),
+        hoverlabel=dict(bgcolor="#263A56", bordercolor="#526B88", font_color="#F4F7FB"),
         coloraxis_showscale=False,
     )
-    fig.update_xaxes(showgrid=False, zeroline=False, linecolor=GRAY_300, tickfont=dict(color=GRAY_500))
-    fig.update_yaxes(gridcolor=GRAY_100, zeroline=False, linecolor=GRAY_300, tickfont=dict(color=GRAY_500))
+    fig.update_xaxes(showgrid=False, zeroline=False, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
+    fig.update_yaxes(gridcolor="#344A66", zeroline=False, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
     return fig
 
 
@@ -313,64 +314,85 @@ def _to_frame(statement_response):
 
 
 def ask_genie(question, ctx):
-    """Send a question to the Genie space. Each page keeps its own conversation."""
+    """Send a question to the Genie space and return its answer, SQL and result data."""
     state = genie_state(ctx)
-    client = WorkspaceClient()
     result = {"text": "", "sql": None, "data": None, "suggestions": []}
 
     try:
+        client = WorkspaceClient()
         if state["conv"] is None:
-            msg = client.genie.start_conversation_and_wait(space_id=GENIE_SPACE_ID, content=question)
+            msg = client.genie.start_conversation_and_wait(
+                space_id=GENIE_SPACE_ID, content=question
+            )
             state["conv"] = msg.conversation_id
         else:
             msg = client.genie.create_message_and_wait(
-                space_id=GENIE_SPACE_ID, conversation_id=state["conv"], content=question
+                space_id=GENIE_SPACE_ID,
+                conversation_id=state["conv"],
+                content=question,
             )
+
+        status = getattr(msg, "status", None)
+        status = getattr(status, "value", status)
+        if status in ("FAILED", "CANCELLED"):
+            detail = getattr(msg, "error", None) or f"Genie message status: {status}"
+            raise RuntimeError(str(detail))
+
+        for att in (getattr(msg, "attachments", None) or []):
+            text_attachment = getattr(att, "text", None)
+            if text_attachment and getattr(text_attachment, "content", None):
+                result["text"] += text_attachment.content + "\n\n"
+
+            query_attachment = getattr(att, "query", None)
+            if query_attachment:
+                if getattr(query_attachment, "description", None):
+                    result["text"] += query_attachment.description + "\n\n"
+                if getattr(query_attachment, "query", None):
+                    result["sql"] = query_attachment.query
+
+                attachment_id = getattr(att, "attachment_id", None) or getattr(att, "id", None)
+                if attachment_id:
+                    try:
+                        qr = client.genie.get_message_attachment_query_result(
+                            space_id=GENIE_SPACE_ID,
+                            conversation_id=msg.conversation_id,
+                            message_id=msg.message_id,
+                            attachment_id=attachment_id,
+                        )
+                        statement = getattr(qr, "statement_response", None)
+                        if statement and getattr(statement, "manifest", None):
+                            data_array = getattr(getattr(statement, "result", None), "data_array", None)
+                            if data_array:
+                                result["data"] = _to_frame(statement)
+                    except Exception as query_err:
+                        result["text"] += (
+                            "The answer was generated, but the SQL result could not be loaded. "
+                            f"Details: {query_err}\n\n"
+                        )
+
+            suggested = getattr(att, "suggested_questions", None)
+            if suggested is not None:
+                result["suggestions"].extend(
+                    list(getattr(suggested, "questions", None) or [])
+                )
+
+        if not result["text"].strip():
+            msg_error = getattr(msg, "error", None)
+            result["text"] = (
+                f"Genie returned no text answer. Status: {status or 'unknown'}."
+                + (f" Details: {msg_error}" if msg_error else "")
+            )
+        return result
+
     except Exception as err:
         state["conv"] = None
         result["text"] = (
-            "Genie could not answer this question.\n\n"
-            f"`{err}`\n\n"
-            "Try rephrasing the question or clearing the conversation. If the problem continues, "
-            "confirm the app's service principal can read the tables used by the Genie space."
+            "I couldn't complete the Genie request.\n\n"
+            f"**Diagnostic:** {type(err).__name__}: {err}\n\n"
+            "Check that the Databricks App service principal has permission to use this Genie space, "
+            "CAN USE access to its SQL warehouse, and SELECT access to the underlying tables."
         )
         return result
-
-    for att in msg.attachments or []:
-        if att.text and att.text.content:
-            result["text"] += att.text.content + "\n\n"
-        if att.query:
-            if att.query.description:
-                result["text"] += att.query.description + "\n\n"
-            if att.query.query:
-                result["sql"] = att.query.query
-            for attempt in range(6):
-                try:
-                    qr = client.genie.get_message_query_result_by_attachment(
-                        space_id=GENIE_SPACE_ID,
-                        conversation_id=msg.conversation_id,
-                        message_id=msg.message_id,
-                        attachment_id=att.attachment_id,
-                    )
-                    sr = qr.statement_response
-                    if sr and sr.result and sr.result.data_array:
-                        result["data"] = _to_frame(sr)
-                        break
-                    state_value = getattr(getattr(getattr(sr, "status", None), "state", None), "value", None)
-                    if state_value in ("SUCCEEDED", "FAILED", "CANCELED", "CLOSED"):
-                        break
-                except Exception:
-                    pass
-                if attempt < 5:
-                    time.sleep(3)
-        suggested = getattr(att, "suggested_questions", None)
-        if suggested is not None:
-            result["suggestions"].extend(list(getattr(suggested, "questions", None) or []))
-
-    if not result["text"].strip():
-        result["text"] = f"Genie could not process that question: {msg.error}" if msg.error else "Results:"
-    return result
-
 
 def auto_chart(df):
     """Return a chart for a Genie result when the shape suits one."""
