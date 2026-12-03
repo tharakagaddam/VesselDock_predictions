@@ -60,9 +60,13 @@ html,body,.stApp,button,input,textarea,select { font-family:Inter,system-ui,sans
 [data-testid="stHeader"] { background:rgba(23,36,58,.82); backdrop-filter:blur(12px); }
 [data-testid="stAppViewContainer"] { background:transparent; }
 .block-container { max-width:1500px; padding:1.55rem 2.1rem 3rem; }
-[data-testid="stHorizontalBlock"] { gap:1.5rem !important; align-items:stretch; }
+[data-testid="stHorizontalBlock"] { gap:1.1rem !important; align-items:stretch; }
 [data-testid="stVerticalBlock"] { gap:1.05rem !important; }
-[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; } { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
+/* Keep the four dashboard KPI cards on one desktop row. */
+[data-testid="stHorizontalBlock"]:has(.kpi) { flex-wrap:nowrap !important; gap:.85rem !important; }
+[data-testid="stHorizontalBlock"]:has(.kpi) > [data-testid="column"] { min-width:0 !important; flex:1 1 0% !important; width:0 !important; }
+@media(max-width:700px) { [data-testid="stHorizontalBlock"]:has(.kpi) { flex-wrap:wrap !important; } [data-testid="stHorizontalBlock"]:has(.kpi) > [data-testid="column"] { flex:1 1 45% !important; } }
 h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] { background:#111C2D; border-right:1px solid #2D405B; }
 [data-testid="stSidebar"] .block-container { padding:1rem .9rem 2rem; }
