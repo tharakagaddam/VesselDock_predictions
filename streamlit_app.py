@@ -112,8 +112,6 @@ label,[data-testid="stWidgetLabel"] p { color:#C0CCDA !important; }
 @media(max-width:900px) { .block-container { padding:1rem; } .page-header { padding:16px; } }
 </style>
 """, unsafe_allow_html=True)
-""", unsafe_allow_html=True)
-""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # Session state
