@@ -29,7 +29,7 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 OVERTIME_ENDPOINT = "employee-overtime-predictor"
 VESSEL_ENDPOINT = "vessel_delay_predictor"
-GENIE_SPACE_ID = "01f1c7b251aa12e3ba2411c717833019"
+GENIE_SPACE_ID = os.getenv("GENIE_SPACE_ID", "01f1c7b251aa12e3ba2411c717833019")
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID")
 
 # Design tokens: warm ivory + plum + amber
@@ -46,7 +46,7 @@ GRAY_400 = "#A49EAF"
 GRAY_300 = "#D6D1DE"
 GRAY_200 = "#E8E3ED"
 GRAY_100 = "#F3F0F6"
-SEQ_SCALE = ["#DDD6FE", "#A78BFA", "#7C3AED", "#3B1D5A"]
+SEQ_SCALE = ["#C5DCEB", "#79AFC4", "#438CA8", "#245B78"]
 
 # ---------------------------------------------------------------------------
 # Styles
@@ -319,6 +319,8 @@ def ask_genie(question, ctx):
     result = {"text": "", "sql": None, "data": None, "suggestions": []}
 
     try:
+        if not GENIE_SPACE_ID:
+            raise RuntimeError("GENIE_SPACE_ID is not configured. Add the Genie Agent resource to this Databricks App.")
         client = WorkspaceClient()
         if state["conv"] is None:
             msg = client.genie.start_conversation_and_wait(
