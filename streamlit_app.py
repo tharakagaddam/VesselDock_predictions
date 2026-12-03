@@ -66,7 +66,7 @@ small,.stCaption { color:#747B83; }
 /* BeetleRim brand: charcoal, white and signature red */
 [data-testid="stSidebar"] { background:#FFFFFF; border-right:1px solid #E5E7EB; }
 [data-testid="stSidebar"] .block-container { padding:1rem 1rem 2rem; }
-.brand { display:flex; align-items:center; justify-content:center; padding:10px 5px 17px; border-bottom:2px solid #D71920; margin-bottom:14px; background:#FFFFFF; }
+.brand { display:flex; align-items:center; justify-content:flex-start; padding:10px 5px 17px; border-bottom:2px solid #D71920; margin-bottom:14px; background:#FFFFFF; }
 .brand-logo { display:block; width:100%; max-width:220px; height:auto; object-fit:contain; }
 .nav-label { font-size:.68rem; font-weight:750; color:#92979E; letter-spacing:.11em; text-transform:uppercase; margin:20px 0 8px 8px; }
 [data-testid="stSidebar"] [role="radiogroup"] { gap:5px; }
@@ -152,7 +152,6 @@ label,[data-testid="stWidgetLabel"] p { color:#4B5057 !important; font-weight:60
   .kpi-value { font-size:1.35rem; }
 }
 </style>
-""", unsafe_allow_html=True)
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
@@ -533,7 +532,7 @@ PAGES = {
 
 with st.sidebar:
     st.markdown(
-        f'<div class="brand"><img class="brand-logo" src="data:image/webp;base64,UklGRkAKAABXRUJQVlA4WAoAAAAgAAAACQEAUwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZ" alt="BeetleRim Technologies logo"></div>',
+        f'<div class="brand"><img class="brand-logo" src="data:image/webp;base64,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" alt="BeetleRim Technologies logo"></div>',
         unsafe_allow_html=True,
     )
 
