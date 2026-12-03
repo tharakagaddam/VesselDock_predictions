@@ -418,9 +418,9 @@ def ask_genie(question, ctx):
         logging.exception("Genie request failed for space_id=%s context=%s", GENIE_SPACE_ID, ctx)
         state["conv"] = None
         result["text"] = (
-            "I couldn't complete the Genie request.\\n\\n"
-            f"**Diagnostic:** {type(err).__name__}: {err}\\n\\n"
-            f"**Genie Space ID:** {GENIE_SPACE_ID or 'NOT SET'}\\n\\n"
+            "I couldn't complete the Genie request.\n\n"
+            f"**Diagnostic:** {type(err).__name__}: {err}\n\n"
+            f"**Genie Space ID:** {GENIE_SPACE_ID or 'NOT SET'}\n\n"
             "Verify that the Genie Agent resource is attached to this app with CAN RUN permission, "
             "the resource key is genie-space, and the app service principal can access the Genie data "
             "and its SQL warehouse. The full traceback has been written to the Databricks App Logs."
