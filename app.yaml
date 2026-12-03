@@ -5,3 +5,5 @@ command:
 env:
   - name: DATABRICKS_WAREHOUSE_ID
     value: "c1b576e1681e603b"
+  - name: GENIE_SPACE_ID
+    valueFrom: genie-space
