@@ -108,7 +108,20 @@ label,[data-testid="stWidgetLabel"] p { color:#C0CCDA !important; }
 .stTabs [data-baseweb="tab"] { color:#A6B6C9; }
 .stTabs [aria-selected="true"] { color:#FFFFFF !important; }
 .stTabs [data-baseweb="tab-highlight"] { background:#D94B50; }
-.genie-title { color:#F0F4FA; } .genie-tag { color:#FFC0C2; background:#482D39; border-color:#81505A; }
+.genie-title { color:#F0F4FA; font-size:1.02rem; font-weight:750; }
+.genie-tag { color:#B9DCEB; background:#203D53; border:1px solid #42677F; border-radius:999px; padding:4px 10px; font-size:.68rem; font-weight:700; letter-spacing:.04em; }
+.genie-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid #3A506D; margin-bottom:14px; }
+.genie-intro { color:#AFC0D2; font-size:.9rem; margin:4px 0 14px; }
+.genie-answer-label { color:#8FC5D8; font-size:.68rem; font-weight:800; letter-spacing:.11em; text-transform:uppercase; margin-bottom:8px; }
+.genie-result-note { color:#9FB1C6; font-size:.78rem; }
+[data-testid="stChatMessage"] { padding:14px 16px; margin-bottom:12px; }
+[data-testid="stChatMessage"]:has([data-testid="stMarkdownContainer"]) { border-radius:12px; }
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p { line-height:1.62; }
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] strong { color:#F5F8FC; }
+[data-testid="stTabs"] button { font-weight:650; }
+[data-testid="stDataFrame"] { border:1px solid #3A506D; border-radius:9px; }
+div[data-testid="stExpander"] summary { color:#D7E3EF; font-weight:650; }
+
 .empty h3 { color:#F4F7FB; } .empty p,.group-label { color:#A4B4C8; }
 @media(max-width:900px) { .block-container { padding:1rem; } .page-header { padding:16px; } }
 </style>
@@ -421,22 +434,25 @@ def auto_chart(df):
 
 
 def render_answer(message, key):
-    st.markdown(message["content"])
-    df = message.get("data")
-    if df is not None and not df.empty:
-        fig = auto_chart(df)
-        if fig is not None:
-            t_table, t_chart = st.tabs(["Table", "Chart"])
-            with t_table:
+    with st.container(border=True):
+        st.markdown('<div class="genie-answer-label">Genie response</div>', unsafe_allow_html=True)
+        st.markdown(message["content"])
+        df = message.get("data")
+        if df is not None and not df.empty:
+            st.markdown('<div class="genie-answer-label">Query results</div>', unsafe_allow_html=True)
+            fig = auto_chart(df)
+            if fig is not None:
+                t_table, t_chart = st.tabs(["Data table", "Visualization"])
+                with t_table:
+                    st.dataframe(df, use_container_width=True, hide_index=True)
+                with t_chart:
+                    st.plotly_chart(fig, use_container_width=True, key=f"chart_{key}", config={"displaylogo": False})
+            else:
                 st.dataframe(df, use_container_width=True, hide_index=True)
-            with t_chart:
-                st.plotly_chart(fig, use_container_width=True, key=f"chart_{key}", config={"displaylogo": False})
-        else:
-            st.dataframe(df, use_container_width=True, hide_index=True)
-        st.caption(f"{len(df):,} rows")
-    if message.get("sql"):
-        with st.expander("View SQL"):
-            st.code(message["sql"], language="sql")
+            st.caption(f"{len(df):,} rows returned")
+        if message.get("sql"):
+            with st.expander("Inspect generated SQL"):
+                st.code(message["sql"], language="sql")
 
 
 def append_answer(state, r):
