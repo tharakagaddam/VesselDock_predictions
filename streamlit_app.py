@@ -59,7 +59,7 @@ html,body,.stApp,button,input,textarea,select { font-family:Inter,system-ui,sans
 [data-testid="stHeader"] { background:rgba(23,36,58,.82); backdrop-filter:blur(12px); }
 [data-testid="stAppViewContainer"] { background:transparent; }
 .block-container { max-width:1500px; padding:1.55rem 2.1rem 3rem; }
-[data-testid="stHorizontalBlock"] { gap:1.2rem; }
+[data-testid="stHorizontalBlock"] { gap:1.2rem; align-items:stretch; }\n[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
 h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] { background:#111C2D; border-right:1px solid #2D405B; }
 [data-testid="stSidebar"] .block-container { padding:1rem .9rem 2rem; }
@@ -77,7 +77,7 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#FFFFFF; font-weight:700; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
-.page-header { border:1px solid #3A506D; border-radius:16px; padding:19px 22px; margin:0 0 21px; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
+.page-header { display:block; width:100%; box-sizing:border-box; border:1px solid #3A506D; border-radius:20px !important; overflow:hidden; padding:19px 22px; margin:0 0 21px; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
 .crumb { color:#A4B4C8; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
 .page-header h1 { color:#F4F7FB; font-size:1.72rem; font-weight:800; margin:0; }
 .page-header p { color:#B8C8DA; margin-top:6px; }
@@ -402,10 +402,12 @@ def ask_genie(question, ctx):
     except Exception as err:
         state["conv"] = None
         result["text"] = (
-            "I couldn't complete the Genie request.\n\n"
-            f"**Diagnostic:** {type(err).__name__}: {err}\n\n"
-            "Check that the Databricks App service principal has permission to use this Genie space, "
-            "CAN USE access to its SQL warehouse, and SELECT access to the underlying tables."
+            "I couldn't complete the Genie request.\\n\\n"
+            f"**Diagnostic:** {type(err).__name__}: {err}\\n\\n"
+            f"**Genie Space ID:** {GENIE_SPACE_ID}\\n\\n"
+            "Verify that the Genie Agent resource is attached to this app with CAN RUN permission, "
+            "the resource key is genie-space, and the app service principal can access the Genie data "
+            "and its SQL warehouse. Check the Databricks App Logs for the full server-side traceback."
         )
         return result
 
