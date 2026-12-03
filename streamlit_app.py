@@ -60,7 +60,9 @@ html,body,.stApp,button,input,textarea,select { font-family:Inter,system-ui,sans
 [data-testid="stHeader"] { background:rgba(23,36,58,.82); backdrop-filter:blur(12px); }
 [data-testid="stAppViewContainer"] { background:transparent; }
 .block-container { max-width:1500px; padding:1.55rem 2.1rem 3rem; }
-[data-testid="stHorizontalBlock"] { gap:1.2rem; align-items:stretch; }\n[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
+[data-testid="stHorizontalBlock"] { gap:1.5rem !important; align-items:stretch; }
+[data-testid="stVerticalBlock"] { gap:1.05rem !important; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; } { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
 h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] { background:#111C2D; border-right:1px solid #2D405B; }
 [data-testid="stSidebar"] .block-container { padding:1rem .9rem 2rem; }
@@ -92,7 +94,14 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .insight-detail { color:#A9BBD0; font-size:.8rem; margin-top:3px; }
 .overview-section { margin-top:22px; margin-bottom:10px; }
 
-[data-testid="stVerticalBlockBorderWrapper"] { background:rgba(31,48,72,.94); border:1px solid #394F6C !important; border-radius:12px; box-shadow:0 7px 22px rgba(5,14,27,.12); }
+[data-testid="stVerticalBlockBorderWrapper"] { background:rgba(31,48,72,.94); border:1px solid #394F6C !important; border-radius:12px; box-shadow:0 7px 22px rgba(5,14,27,.12); margin-bottom:.2rem; }
+[data-testid="stVerticalBlockBorderWrapper"] > div { padding:1rem 1.1rem; }
+[data-testid="stHorizontalBlock"] > [data-testid="column"] { min-width:0; }
+[data-testid="stPlotlyChart"] { width:100%; }
+@media(max-width:900px) {
+  [data-testid="stHorizontalBlock"] { gap:.85rem !important; }
+  [data-testid="stVerticalBlock"] { gap:.8rem !important; }
+}
 hr { border-color:#344A66; }
 .badge.neutral { background:#2B405D; color:#D0DBE8; border-color:#435B79; }
 .badge.info { background:#213F5A; color:#A9D7F2; border-color:#3C688A; }
