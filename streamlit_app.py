@@ -6,6 +6,7 @@ embedded Databricks Genie assistant on every page.
 from datetime import date, datetime
 import html
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -393,21 +394,30 @@ def ask_genie(question, ctx):
 
         if not result["text"].strip():
             msg_error = getattr(msg, "error", None)
+            attachment_count = len(getattr(msg, "attachments", None) or [])
+            logging.warning(
+                "Genie returned no text. status=%s conversation_id=%s message_id=%s attachments=%s error=%s",
+                status, getattr(msg, "conversation_id", None), getattr(msg, "message_id", None),
+                attachment_count, msg_error,
+            )
             result["text"] = (
-                f"Genie returned no text answer. Status: {status or 'unknown'}."
+                f"Genie returned no readable text answer. Status: {status or 'unknown'}. "
+                f"Attachments received: {attachment_count}."
                 + (f" Details: {msg_error}" if msg_error else "")
+                + "\\n\\nPlease check the Databricks App Logs for the matching Genie request."
             )
         return result
 
     except Exception as err:
+        logging.exception("Genie request failed for space_id=%s context=%s", GENIE_SPACE_ID, ctx)
         state["conv"] = None
         result["text"] = (
             "I couldn't complete the Genie request.\\n\\n"
             f"**Diagnostic:** {type(err).__name__}: {err}\\n\\n"
-            f"**Genie Space ID:** {GENIE_SPACE_ID}\\n\\n"
+            f"**Genie Space ID:** {GENIE_SPACE_ID or 'NOT SET'}\\n\\n"
             "Verify that the Genie Agent resource is attached to this app with CAN RUN permission, "
             "the resource key is genie-space, and the app service principal can access the Genie data "
-            "and its SQL warehouse. Check the Databricks App Logs for the full server-side traceback."
+            "and its SQL warehouse. The full traceback has been written to the Databricks App Logs."
         )
         return result
 
