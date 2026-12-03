@@ -86,6 +86,12 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .kpi-label { color:#AABBD0; } .kpi-value { color:#F5F8FC; font-size:1.65rem; font-weight:800; } .kpi-sub { color:#91A4BC; }
 .kpi.accent { border-top:1px solid #3A506D; }
 .section-title { color:#F0F4FA; font-weight:750; } .section-sub { color:#91A4BC; }
+.insight-card { background:linear-gradient(120deg,rgba(37,58,84,.96),rgba(30,47,70,.96)); border:1px solid #3A506D; border-radius:12px; padding:15px 17px; min-height:92px; }
+.insight-label { color:#9FB3C9; font-size:.7rem; font-weight:750; text-transform:uppercase; letter-spacing:.09em; }
+.insight-value { color:#F4F7FB; font-size:1.08rem; font-weight:750; margin-top:7px; }
+.insight-detail { color:#A9BBD0; font-size:.8rem; margin-top:3px; }
+.overview-section { margin-top:22px; margin-bottom:10px; }
+
 [data-testid="stVerticalBlockBorderWrapper"] { background:rgba(31,48,72,.94); border:1px solid #394F6C !important; border-radius:12px; box-shadow:0 7px 22px rgba(5,14,27,.12); }
 hr { border-color:#344A66; }
 .badge.neutral { background:#2B405D; color:#D0DBE8; border-color:#435B79; }
@@ -685,6 +691,26 @@ if page == "Dashboard":
             fig.update_traces(textposition="outside", textfont_color=GRAY_700, marker_line_width=0)
             fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title=None)
             st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="dash_emp", config=CHART_CONFIG)
+
+    # Operational highlights derived from the same dashboard data frames.
+    st.markdown('<div class="overview-section"></div>', unsafe_allow_html=True)
+    section_title("Operational highlights", "A quick read of the current vessel and workforce snapshot")
+    highlight_cols = st.columns(3)
+    top_vessel = vs.sort_values("delay_rate", ascending=False).iloc[0] if not vs.empty else None
+    high_overtime_count = int((emp["p"] > 50).sum()) if not emp.empty else 0
+    highlights = [
+        ("Highest delay rate", str(top_vessel["vessel"]) if top_vessel is not None else "No vessel data",
+         f"{float(top_vessel['delay_rate']):.1f}% delay rate" if top_vessel is not None else "No schedule records available"),
+        ("High-overtime employees", f"{high_overtime_count:,}", "Employees with more than 50% overtime rate"),
+        ("Schedules analyzed", f"{int(total_sched):,}", f"Across {len(vs):,} tracked vessels"),
+    ]
+    for col, (label, value, detail) in zip(highlight_cols, highlights):
+        with col:
+            st.markdown(
+                f'<div class="insight-card"><div class="insight-label">{esc(label)}</div>'
+                f'<div class="insight-value">{esc(value)}</div><div class="insight-detail">{esc(detail)}</div></div>',
+                unsafe_allow_html=True,
+            )
 
     c1, c2, c3 = st.columns(3)
     for col, (title, text, target, icon) in zip((c1, c2, c3), [
