@@ -84,6 +84,12 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#FFFFFF; font-weight:700; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
+.sidebar-ask-spacer { height:1.2rem; }
+[data-testid="stSidebar"] div.stButton:has(button#sidebar_ask_ai) { margin-top:1rem; }
+.help-dot { display:inline-flex; align-items:center; justify-content:center; color:#8FC5D8; font-size:.78rem; cursor:help; margin-left:4px; }
+.kpi { cursor:help; }
+.kpi-label { display:flex; align-items:center; gap:5px; }
+
 .page-header { display:block; width:100%; box-sizing:border-box; border:1px solid #3A506D; border-radius:24px !important; overflow:hidden; padding:22px 24px; margin:0 0 1.4rem !important; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
 .dashboard-kpi-gap { display:block; height:1.15rem; width:100%; }
 .crumb { color:#A4B4C8; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
@@ -241,16 +247,24 @@ def page_header(title, subtitle):
     )
 
 
-def section_title(title, subtitle=None):
+def section_title(title, subtitle=None, tooltip=None):
     sub = f'<div class="section-sub">{esc(subtitle)}</div>' if subtitle else ""
-    st.markdown(f'<div class="section-title">{esc(title)}</div>{sub}', unsafe_allow_html=True)
+    tip = tooltip or subtitle or title
+    st.markdown(f'<div class="section-title" title="{esc(tip)}">{esc(title)} <span class="help-dot" title="{esc(tip)}">ⓘ</span></div>{sub}', unsafe_allow_html=True)
 
 
 def kpi_html(label, value, sub="", accent=False):
     cls = "kpi accent" if accent else "kpi"
+    tips = {
+        "Vessels tracked": "Number of distinct vessels represented in the dashboard snapshot.",
+        "Late arrival rate": "Percentage of vessel schedules recorded as late across the available snapshot.",
+        "Employees": "Number of employees represented in the workforce snapshot.",
+        "Average overtime rate": "Average employee overtime percentage across the available employee summaries.",
+    }
+    tip = tips.get(label, sub or label)
     return (
-        f'<div class="{cls}"><div class="kpi-label">{esc(label)}</div>'
-        f'<div class="kpi-value" title="{esc(value)}">{esc(value)}</div>'
+        f'<div class="{cls}" title="{esc(tip)}"><div class="kpi-label">{esc(label)} ⓘ</div>'
+        f'<div class="kpi-value">{esc(value)}</div>'
         f'<div class="kpi-sub">{esc(sub) if sub else "&nbsp;"}</div></div>'
     )
 
@@ -587,15 +601,6 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    st.markdown('<div class="nav-label">Quick question</div>', unsafe_allow_html=True)
-    with st.form("sidebar_genie", clear_on_submit=True, border=False):
-        quick_q = st.text_input("Quick question", placeholder="Ask Genie", label_visibility="collapsed")
-        quick_send = st.form_submit_button("Ask Genie", use_container_width=True)
-    if quick_send and quick_q and quick_q.strip():
-        genie_state("main")["pending"] = quick_q.strip()
-        st.session_state["navigation_target"] = "Genie Assistant"
-        st.rerun()
-
     genie_count = sum(
         sum(1 for m in s["messages"] if m["role"] == "user") for s in st.session_state.genie.values()
     )
@@ -606,6 +611,11 @@ with st.sidebar:
         f'<div class="side-stat"><span><span class="status-dot"></span>Genie space</span><b>Connected</b></div>',
         unsafe_allow_html=True,
     )
+
+    st.markdown('<div class="sidebar-ask-spacer"></div>', unsafe_allow_html=True)
+    if st.button("Ask AI", key="sidebar_ask_ai", icon=":material/auto_awesome:", use_container_width=True, type="primary"):
+        st.session_state["navigation_target"] = "Genie Assistant"
+        st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -735,11 +745,10 @@ if page == "Dashboard":
                 unsafe_allow_html=True,
             )
 
-    c1, c2, c3 = st.columns(3)
-    for col, (title, text, target, icon) in zip((c1, c2, c3), [
+    c1, c2 = st.columns(2)
+    for col, (title, text, target, icon) in zip((c1, c2), [
         ("Employee Overtime", "Predict overtime for an employee from shift history.", "Employee Overtime", ":material/groups:"),
         ("Vessel Delay", "Predict whether a vessel schedule will arrive late.", "Vessel Delay", ":material/directions_boat:"),
-        ("Genie Assistant", "Ask questions about your data in plain language.", "Genie Assistant", ":material/chat:"),
     ]):
         with col:
             with st.container(border=True):
@@ -747,12 +756,6 @@ if page == "Dashboard":
                 if st.button(f"Open {title}", key=f"go_{target}", icon=icon, use_container_width=True):
                     st.session_state["navigation_target"] = target
                     st.rerun()
-
-    genie_panel("dashboard", [
-        "Which vessels arrived late this year?",
-        "Show late arrivals by month this year",
-        "Top 10 customers by cargo tonnage",
-    ])
 
 elif page == "Employee Overtime":
     page_header("Employee Overtime", "Predict whether an employee will work overtime on a given date and shift.")
