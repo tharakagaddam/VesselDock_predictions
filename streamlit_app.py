@@ -757,11 +757,12 @@ if page == "Dashboard":
     vs = vessel_stats_frame()
     emp = employee_frame()
     total_sched = vs["schedules"].sum()
-    late_rate = (vs["late"].sum() / total_sched * 100) if total_sched else 0
+    modelled_sched = vs["modelled_schedules"].sum()
+    late_rate = (vs["late"].sum() / modelled_sched * 100) if modelled_sched else 0
 
     kpi_row([
-        ("Vessels tracked", f"{len(vs):,}", f"{int(total_sched):,} schedules"),
-        ("Late arrival rate", f"{late_rate:.1f}%", "All schedules"),
+        ("Vessels tracked", f"{vs['vessel'].nunique():,}", f"{int(total_sched):,} schedules with vessel names"),
+        ("Late arrival rate", f"{late_rate:.1f}%", f"{int(modelled_sched):,} modelled schedules"),
         ("Employees", f"{len(emp):,}", f"{int(emp['t'].sum()):,} shifts"),
         ("Average overtime rate", f"{emp['p'].mean():.1f}%", "Per employee"),
     ])
@@ -810,7 +811,7 @@ if page == "Dashboard":
         ("Highest delay rate", str(top_vessel["vessel"]) if top_vessel is not None else "No vessel data",
          f"{float(top_vessel['delay_rate']):.1f}% delay rate" if top_vessel is not None else "No schedule records available"),
         ("High-overtime employees", f"{high_overtime_count:,}", "Employees with more than 50% overtime rate"),
-        ("Schedules analyzed", f"{int(total_sched):,}", f"Across {len(vs):,} tracked vessels"),
+        ("Schedules analyzed", f"{int(total_sched):,}", f"Across {vs['vessel'].nunique():,} named vessels"),
     ]
     for col, (label, value, detail) in zip(highlight_cols, highlights):
         with col:
