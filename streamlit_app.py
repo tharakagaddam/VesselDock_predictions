@@ -685,56 +685,65 @@ if st.session_state.ask_ai_open:
 # Shared: prediction trends
 # ---------------------------------------------------------------------------
 def show_trends():
-    df = pd.DataFrame(st.session_state.history)
+    try:
+        persisted = overtime_prediction_frame()
+    except Exception as error:
+        persisted = pd.DataFrame()
+        st.warning(f"Could not load persisted overtime predictions: {error}")
+    rows = []
+    if not persisted.empty:
+        for r in persisted.to_dict("records"):
+            try:
+                pred = int(float(r.get("predicted_overtime")))
+            except (TypeError, ValueError):
+                continue
+            rows.append({
+                "time": str(r.get("work_date") or ""),
+                "module": "Employee Overtime",
+                "prediction": pred,
+                "result": str(r.get("prediction_result") or ""),
+                "employee": str(r.get("employee") or r.get("user_guid") or ""),
+                "shift": r.get("shift_number"),
+            })
+    # Vessel prediction history is session-only until a results table is configured.
+    for r in st.session_state.history:
+        if r.get("module") == "Vessel Delay":
+            rows.append({**r, "employee": "", "shift": None})
+    df = pd.DataFrame(rows)
     total = len(df)
     ot = int((df["module"] == "Employee Overtime").sum()) if total else 0
     vd = int((df["module"] == "Vessel Delay").sum()) if total else 0
-    pos = int(df["prediction"].sum()) if total else 0
-
+    pos = int((df["prediction"] == 1).sum()) if total else 0
     kpi_row([
-        ("Total predictions", total, "Current session"),
-        ("Overtime predictions", ot, "Employee model"),
-        ("Vessel predictions", vd, "Vessel model"),
+        ("Total predictions", total, "Persisted overtime + session vessel"),
+        ("Overtime predictions", ot, "Unity Catalog results"),
+        ("Vessel predictions", vd, "Current session"),
         ("Positive results", pos, "Overtime or late"),
     ])
-
     if not total:
-        st.info("No predictions in this session yet. Run a prediction from Employee Overtime or Vessel Delay.")
+        st.info("No persisted overtime predictions or vessel predictions are available yet.")
         return
-
+    df = df.sort_values("time").reset_index(drop=True)
     df["#"] = df.groupby("module").cumcount() + 1
     left, right = st.columns([2, 1])
     with left:
         with st.container(border=True):
             section_title("Prediction history", "Predicted class per request")
-            fig = px.line(
-                df, x="#", y="prediction", color="module", markers=True, line_shape="hv",
-                color_discrete_map={"Employee Overtime": GRAY_500, "Vessel Delay": SKY_600},
-            )
+            fig = px.line(df, x="#", y="prediction", color="module", markers=True, line_shape="hv", color_discrete_map={"Employee Overtime": GRAY_500, "Vessel Delay": SKY_600})
             fig.update_yaxes(tickvals=[0, 1], range=[-0.2, 1.2], title="Class")
             fig.update_xaxes(title="Request #")
             st.plotly_chart(style_fig(fig, 280), use_container_width=True, key="trend_line", config={"displaylogo": False})
     with right:
         with st.container(border=True):
             section_title("Outcome by model", "Count of results")
-            counts = df.assign(outcome=df["prediction"].map({1: "Positive", 0: "Negative"})) \
-                .groupby(["module", "outcome"]).size().reset_index(name="count")
-            fig = px.bar(
-                counts, x="module", y="count", color="outcome", barmode="group",
-                color_discrete_map={"Positive": "#D71920", "Negative": "#D6D1DE"},
-            )
+            counts = df.assign(outcome=df["prediction"].map({1: "Positive", 0: "Negative"})).groupby(["module", "outcome"]).size().reset_index(name="count")
+            fig = px.bar(counts, x="module", y="count", color="outcome", barmode="group", color_discrete_map={"Positive": "#D71920", "Negative": "#D6D1DE"})
             fig.update_layout(xaxis_title=None, yaxis_title=None)
             st.plotly_chart(style_fig(fig, 280), use_container_width=True, key="trend_bar", config={"displaylogo": False})
-
     with st.container(border=True):
         section_title("Recent predictions")
-        st.dataframe(
-            df.drop(columns=["#"]).iloc[::-1].rename(columns=str.title),
-            use_container_width=True, hide_index=True,
-        )
+        st.dataframe(df.drop(columns=["#"]).iloc[::-1].rename(columns=str.title), use_container_width=True, hide_index=True)
 
-
-CHART_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
 # ---------------------------------------------------------------------------
 # Pages
@@ -972,7 +981,7 @@ elif page == "Vessel Delay":
                 st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="vd_scatter", config=CHART_CONFIG)
 
 elif page == "Prediction Trends":
-    page_header("Prediction Trends", "Predictions submitted during the current session.")
+    page_header("Prediction Trends", "Persisted employee predictions and vessel predictions from this session.")
     show_trends()
 
 elif page == "Genie Assistant":
