@@ -85,14 +85,19 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
 .sidebar-ask-spacer { height:1.2rem; }
-/* Floating Ask AI action stays visible at the lower-right of the app. */
-div[data-testid="stButton"]:has(button[aria-label="Ask AI"]) {
-  position:fixed !important; right:28px !important; bottom:24px !important;
-  width:142px !important; z-index:10000 !important;
+/* Floating Ask AI popover launcher, pinned to the bottom-right on every page. */
+div[data-testid="stPopover"] {
+  position:fixed !important; right:26px !important; bottom:22px !important;
+  z-index:10000 !important; width:142px !important;
 }
-div[data-testid="stButton"]:has(button[aria-label="Ask AI"]) button {
-  min-height:46px; border-radius:24px !important; box-shadow:0 8px 24px rgba(0,0,0,.32);
+div[data-testid="stPopover"] > button {
+  width:142px !important; min-height:48px; border-radius:26px !important;
+  background:#C9424B !important; color:#FFFFFF !important;
+  border:1px solid #D94B50 !important; font-weight:750 !important;
+  box-shadow:0 8px 24px rgba(0,0,0,.34) !important;
 }
+div[data-testid="stPopover"] > button:hover { background:#AD343D !important; }
+div[data-testid="stPopoverBody"] { width:min(520px, calc(100vw - 32px)) !important; max-height:72vh !important; overflow-y:auto !important; }
 .help-dot { display:inline-flex; align-items:center; justify-content:center; color:#8FC5D8; font-size:.78rem; cursor:help; margin-left:4px; }
 .kpi { cursor:help; }
 .kpi-label { display:flex; align-items:center; gap:5px; }
@@ -624,13 +629,17 @@ with st.sidebar:
     )
 
 
-# Floating Ask AI shortcut, pinned to the lower-right corner.
-if st.button("Ask AI", key="floating_ask_ai", icon=":material/auto_awesome:", type="primary"):
-    st.session_state["active_page_override"] = "Genie Assistant"
-    st.rerun()
-
-if st.session_state.get("active_page_override"):
-    page = st.session_state.pop("active_page_override")
+# Floating Ask AI popover, available on every page without navigation.
+with st.popover("Ask AI", icon=":material/auto_awesome:", help="Open the logistics AI assistant"):
+    genie_panel(
+        "floating",
+        [
+            "Which vessels have the highest delay rate?",
+            "Show monthly overtime trends",
+            "How many vessel schedules are available?",
+        ],
+        title="Logistics AI Assistant",
+    )
 
 # ---------------------------------------------------------------------------
 # Shared: prediction trends
@@ -758,18 +767,6 @@ if page == "Dashboard":
                 f'<div class="insight-value">{esc(value)}</div><div class="insight-detail">{esc(detail)}</div></div>',
                 unsafe_allow_html=True,
             )
-
-    c1, c2 = st.columns(2)
-    for col, (title, text, target, icon) in zip((c1, c2), [
-        ("Employee Overtime", "Predict overtime for an employee from shift history.", "Employee Overtime", ":material/groups:"),
-        ("Vessel Delay", "Predict whether a vessel schedule will arrive late.", "Vessel Delay", ":material/directions_boat:"),
-    ]):
-        with col:
-            with st.container(border=True):
-                section_title(title, text)
-                if st.button(f"Open {title}", key=f"go_{target}", icon=icon, use_container_width=True):
-                    st.session_state["navigation_target"] = target
-                    st.rerun()
 
 elif page == "Employee Overtime":
     page_header("Employee Overtime", "Predict whether an employee will work overtime on a given date and shift.")
