@@ -33,7 +33,6 @@ def _statement_frame(sql: str) -> pd.DataFrame:
         statement=sql,
         wait_timeout="50s",
         on_wait_timeout="CONTINUE",
-        format="JSON_ARRAY",
     )
     statement_id = response.statement_id
     state = getattr(getattr(response, "status", None), "state", None)
