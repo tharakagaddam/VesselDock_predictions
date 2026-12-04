@@ -69,7 +69,7 @@ def dashboard_vessel_frame() -> pd.DataFrame:
       GROUP BY vessel_schedule_guid
     )
     SELECT
-      COALESCE(NULLIF(TRIM(s.name), ''), CONCAT('Vessel ', CAST(s.ship_id AS STRING))) AS vessel,
+      TRIM(s.name) AS vessel,
       COUNT(DISTINCT s.vessel_schedule_guid) AS schedules,
       COUNT(DISTINCT CASE WHEN m.late_label IS NOT NULL
                           THEN s.vessel_schedule_guid END) AS modelled_schedules,
@@ -87,7 +87,9 @@ def dashboard_vessel_frame() -> pd.DataFrame:
     LEFT JOIN model_by_schedule m
       ON s.vessel_schedule_guid = m.vessel_schedule_guid
     WHERE COALESCE(s.delete_flag, 0) = 0
-    GROUP BY COALESCE(NULLIF(TRIM(s.name), ''), CONCAT('Vessel ', CAST(s.ship_id AS STRING)))
+      AND s.name IS NOT NULL
+      AND TRIM(s.name) <> ''
+    GROUP BY TRIM(s.name)
     """
     df = _statement_frame(sql)
     for col in ("schedules", "modelled_schedules", "late", "delay_rate", "avg_delay"):
