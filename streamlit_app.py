@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.serving import DataframeSplitInput
+from data_access import dashboard_vessel_frame, dashboard_employee_frame, employee_history, vessel_schedule_frame, overtime_prediction_frame
 
 st.set_page_config(
     page_title="Logistic Analytics",
@@ -206,70 +207,59 @@ st.session_state.setdefault("history", [])
 st.session_state.setdefault("genie", {})
 
 # ---------------------------------------------------------------------------
-# Bundled data
+# Live Unity Catalog data access
 # ---------------------------------------------------------------------------
-_DATA_DIR = Path(__file__).parent
-with open(_DATA_DIR / "vessel_data.json") as _f:
-    _vdata = json.load(_f)
-VESSEL_RECORDS = _vdata["records"]
-VESSEL_STATS = _vdata["stats"]
-VESSEL_LOOKUP = {r["l"]: r for r in VESSEL_RECORDS}
-
-with open(_DATA_DIR / "employee_data.json") as _ef:
-    _edata = json.load(_ef)
-_EMP_SUMMARIES = _edata["employees"]
-_EMP_RECORD_MAP = {}
-for _rec in _edata["records"]:
-    _EMP_RECORD_MAP.setdefault(_rec["g"], []).append(_rec)
-
-
-@st.cache_data
+@st.cache_data(ttl=60, show_spinner=False)
 def vessel_stats_frame():
-    rows = [
-        {"vessel": n, "schedules": float(s[0]), "late": float(s[1]),
-         "delay_rate": float(s[2]), "avg_delay": float(s[3])}
-        for n, s in VESSEL_STATS.items()
-    ]
-    return pd.DataFrame(rows)
+    return dashboard_vessel_frame()
 
-
-@st.cache_data
+@st.cache_data(ttl=60, show_spinner=False)
 def employee_frame():
-    df = pd.DataFrame(_EMP_SUMMARIES)
-    for c in ("p", "t", "o"):
-        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0)
+    df = dashboard_employee_frame().copy()
+    df['p'] = pd.to_numeric(df['overtime_pct'], errors='coerce').fillna(0)
+    df['t'] = pd.to_numeric(df['total_shifts'], errors='coerce').fillna(0)
+    df['o'] = pd.to_numeric(df['overtime_shifts'], errors='coerce').fillna(0)
     return df
 
-
 def get_employee_list():
-    return [
-        {
-            "user_guid": e["g"],
-            "total_shifts": e["t"],
-            "overtime_shifts": e["o"],
-            "overtime_pct": e["p"],
-            "first_date": e["fd"],
-            "last_date": e["ld"],
-            "label": f"{e['g'][:8]}  ·  {e['t']} shifts  ·  {e['p']}% overtime",
-        }
-        for e in _EMP_SUMMARIES
-    ]
-
+    df = dashboard_employee_frame()
+    employees = []
+    for r in df.to_dict('records'):
+        guid = str(r.get('user_guid') or '')
+        total = int(r.get('total_shifts') or 0)
+        overtime = int(r.get('overtime_shifts') or 0)
+        pct = round(float(r.get('overtime_pct') or 0), 1)
+        name = str(r.get('employee') or guid)
+        employees.append({'user_guid': guid, 'employee': name, 'total_shifts': total,
+            'overtime_shifts': overtime, 'overtime_pct': pct,
+            'first_date': r.get('first_date') or '', 'last_date': r.get('last_date') or '',
+            'label': f'{name} · {guid[:8]} · {total} shifts · {pct}% overtime'})
+    return employees
 
 def get_employee_history(user_guid, before_date_str):
-    recs = [r for r in _EMP_RECORD_MAP.get(user_guid, []) if r["d"] < before_date_str]
-    if not recs:
-        return None
-    work_days = len({r["d"] for r in recs})
-    if work_days == 0:
-        return None
-    overtime_days = sum(1 for r in recs if r["ol"] == 1)
-    return {
-        "work_days": work_days,
-        "overtime_days": overtime_days,
-        "overtime_rate": round(overtime_days / work_days, 4),
-    }
+    return employee_history(user_guid, before_date_str)
 
+def get_vessel_schedule_data():
+    df = vessel_schedule_frame().copy()
+    if df.empty: return df
+    df['vessel'] = df['vessel'].fillna('Unnamed vessel').astype(str)
+    df['customer_name'] = df['customer_name'].fillna('Unknown customer').astype(str)
+    df['scheduled_arrival'] = df['scheduled_arrival'].fillna('').astype(str)
+    df['schedule_label'] = df['vessel'] + ' · ' + df['scheduled_arrival'] + ' · ' + df['vessel_schedule_guid'].astype(str).str[:8]
+    return df
+
+def vessel_model_features(r):
+    cols = ['arrival_year','arrival_month','arrival_day_of_week','cargo_tonnage','ship_id','agent_id','stevedore_id','metro_co_id','commodity_summary_id','customer_id','port_id','berth_id','pier_id','terminal_id','discharge_flag','load_flag','units']
+    out = {}
+    for c in cols:
+        source = 'model_cargo_tonnage' if c == 'cargo_tonnage' else ('model_units' if c == 'units' else c)
+        v = r.get(source)
+        if c == 'terminal_id' and (v is None or pd.isna(v) or str(v).strip() == ''): v = None
+        elif c in ('arrival_year','arrival_month','arrival_day_of_week'): v = int(v)
+        elif c == 'cargo_tonnage': v = float(v)
+        elif v is not None and not pd.isna(v): v = str(v)
+        out[c] = v
+    return out
 
 # ---------------------------------------------------------------------------
 # UI components
@@ -366,15 +356,22 @@ def style_fig(fig, height=320):
 # ---------------------------------------------------------------------------
 def predict(endpoint, features):
     client = WorkspaceClient()
-    columns = list(features.keys())
-    response = client.serving_endpoints.query(
-        name=endpoint,
-        dataframe_split=DataframeSplitInput(columns=columns, data=[[features[c] for c in columns]]),
-    )
-    predictions = getattr(response, "predictions", None)
-    if not predictions:
-        raise RuntimeError("The serving endpoint returned no prediction.")
-    return int(predictions[0])
+    if endpoint == VESSEL_ENDPOINT:
+        columns = ['arrival_year','arrival_month','arrival_day_of_week','cargo_tonnage','ship_id','agent_id','stevedore_id','metro_co_id','commodity_summary_id','customer_id','port_id','berth_id','pier_id','terminal_id','discharge_flag','load_flag','units']
+        required = [c for c in columns if c != 'terminal_id']
+    elif endpoint == OVERTIME_ENDPOINT:
+        columns = ['previous_overtime_days','previous_work_days','previous_overtime_rate','shift_number','work_month','work_day_of_week','work_day_of_month']
+        required = columns
+    else: raise ValueError(f'Unknown serving endpoint: {endpoint}')
+    missing = [c for c in required if features.get(c) is None]
+    if missing: raise ValueError(f'Missing required model inputs: {missing}')
+    response = client.serving_endpoints.query(name=endpoint, dataframe_split=DataframeSplitInput(columns=columns, data=[[features.get(c) for c in columns]]))
+    predictions = getattr(response, 'predictions', None)
+    if not predictions: raise RuntimeError(f'{endpoint} returned no prediction.')
+    value = predictions[0]
+    if isinstance(value, dict): value = value.get('prediction')
+    if value is None: raise RuntimeError(f'{endpoint} returned an empty prediction.')
+    return float(value) if endpoint == OVERTIME_ENDPOINT else int(value)
 
 
 def save_result(module, prediction, description):
