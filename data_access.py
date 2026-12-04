@@ -32,7 +32,6 @@ def _statement_frame(sql: str) -> pd.DataFrame:
         warehouse_id=WAREHOUSE_ID,
         statement=sql,
         wait_timeout="50s",
-        on_wait_timeout="CONTINUE",
     )
     statement_id = response.statement_id
     state = getattr(getattr(response, "status", None), "state", None)
