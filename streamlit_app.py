@@ -84,7 +84,8 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:#FFFFFF; font-weight:700; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
-.page-header { display:block; width:100%; box-sizing:border-box; border:1px solid #3A506D; border-radius:20px !important; overflow:hidden; padding:19px 22px; margin:0 0 21px; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
+.page-header { display:block; width:100%; box-sizing:border-box; border:1px solid #3A506D; border-radius:24px !important; overflow:hidden; padding:22px 24px; margin:0 0 1.4rem !important; background:linear-gradient(112deg,rgba(30,48,73,.97) 0%,rgba(39,60,88,.92) 100%); box-shadow:0 10px 28px rgba(4,12,24,.16); }
+.dashboard-kpi-gap { display:block; height:1.15rem; width:100%; }
 .crumb { color:#A4B4C8; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
 .page-header h1 { color:#F4F7FB; font-size:1.72rem; font-weight:800; margin:0; }
 .page-header p { color:#B8C8DA; margin-top:6px; }
@@ -103,7 +104,8 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 /* Give each dashboard visual its own breathing room. */
 [data-testid="stPlotlyChart"] { padding-top:.35rem; padding-bottom:.35rem; }
 .insight-card { min-height:112px; }
-.page-header { margin-bottom:1.6rem; }
+.page-header { margin-bottom:1.4rem !important; }
+.kpi { border-radius:14px; }
 .kpi { min-height:116px; }
 [data-testid="stHorizontalBlock"] > [data-testid="column"] { min-width:0; }
 [data-testid="stPlotlyChart"] { width:100%; }
@@ -678,6 +680,9 @@ if page == "Dashboard":
         ("Employees", f"{len(emp):,}", f"{int(emp['t'].sum()):,} shifts"),
         ("Average overtime rate", f"{emp['p'].mean():.1f}%", "Per employee"),
     ])
+
+    # Explicit breathing room between the KPI strip and the chart row.
+    st.markdown("<div class=\"dashboard-kpi-gap\"></div>", unsafe_allow_html=True)
 
     left, right = st.columns([3, 2])
     with left:
