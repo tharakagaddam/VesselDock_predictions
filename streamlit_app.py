@@ -85,7 +85,14 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
 .sidebar-ask-spacer { height:1.2rem; }
-[data-testid="stSidebar"] div.stButton:has(button#sidebar_ask_ai) { margin-top:1rem; }
+/* Floating Ask AI action stays visible at the lower-right of the app. */
+div[data-testid="stButton"]:has(button[aria-label="Ask AI"]) {
+  position:fixed !important; right:28px !important; bottom:24px !important;
+  width:142px !important; z-index:10000 !important;
+}
+div[data-testid="stButton"]:has(button[aria-label="Ask AI"]) button {
+  min-height:46px; border-radius:24px !important; box-shadow:0 8px 24px rgba(0,0,0,.32);
+}
 .help-dot { display:inline-flex; align-items:center; justify-content:center; color:#8FC5D8; font-size:.78rem; cursor:help; margin-left:4px; }
 .kpi { cursor:help; }
 .kpi-label { display:flex; align-items:center; gap:5px; }
@@ -316,8 +323,9 @@ def style_fig(fig, height=320):
         hoverlabel=dict(bgcolor="#263A56", bordercolor="#526B88", font_color="#F4F7FB"),
         coloraxis_showscale=False,
     )
-    fig.update_xaxes(showgrid=False, zeroline=False, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
-    fig.update_yaxes(gridcolor="#344A66", zeroline=False, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
+    # Keep charts clean: remove gridlines on both axes.
+    fig.update_xaxes(showgrid=False, zeroline=False, showline=True, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
+    fig.update_yaxes(showgrid=False, zeroline=False, showline=True, linecolor="#526B88", tickfont=dict(color="#AFC0D2"))
     return fig
 
 
@@ -593,11 +601,14 @@ with st.sidebar:
         st.session_state["nav_page"] = st.session_state.pop("navigation_target")
 
     st.markdown('<div class="nav-label">Menu</div>', unsafe_allow_html=True)
+    visible_pages = {name: icon for name, icon in PAGES.items() if name != "Genie Assistant"}
+    if st.session_state.get("nav_page") not in visible_pages:
+        st.session_state["nav_page"] = "Dashboard"
     page = st.radio(
         "Navigation",
-        list(PAGES.keys()),
+        list(visible_pages.keys()),
         key="nav_page",
-        format_func=lambda p: f"{PAGES[p]} {p}",
+        format_func=lambda p: f"{visible_pages[p]} {p}",
         label_visibility="collapsed",
     )
 
@@ -612,11 +623,14 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="sidebar-ask-spacer"></div>', unsafe_allow_html=True)
-    if st.button("Ask AI", key="sidebar_ask_ai", icon=":material/auto_awesome:", use_container_width=True, type="primary"):
-        st.session_state["navigation_target"] = "Genie Assistant"
-        st.rerun()
 
+# Floating Ask AI shortcut, pinned to the lower-right corner.
+if st.button("Ask AI", key="floating_ask_ai", icon=":material/auto_awesome:", type="primary"):
+    st.session_state["active_page_override"] = "Genie Assistant"
+    st.rerun()
+
+if st.session_state.get("active_page_override"):
+    page = st.session_state.pop("active_page_override")
 
 # ---------------------------------------------------------------------------
 # Shared: prediction trends
