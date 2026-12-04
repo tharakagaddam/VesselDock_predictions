@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 from databricks.sdk import WorkspaceClient
 
-CATALOG = "logistic_app"
+CATALOG = "logistics_app"
 SCHEMA = "logistics"
 DB = f"{CATALOG}.{SCHEMA}"
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID")
