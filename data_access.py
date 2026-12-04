@@ -99,28 +99,23 @@ def dashboard_vessel_frame() -> pd.DataFrame:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def dashboard_employee_frame() -> pd.DataFrame:
+    # Employee population is derived only from user_guid values present in
+    # overtime_worker_shift. No employee master/profile table is joined.
     sql = f"""
-    WITH employee_shift AS (
-      SELECT user_guid,
-             COUNT(*) AS total_shifts,
-             SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) AS overtime_shifts,
-             MIN(work_date) AS first_date,
-             MAX(work_date) AS last_date
-      FROM {DB}.overtime_worker_shift
-      GROUP BY user_guid
-    )
     SELECT
-      e.user_guid,
-      COALESCE(NULLIF(TRIM(CONCAT(e.first_name, ' ', e.last_name)), ''), e.user_guid) AS employee,
-      COALESCE(e.is_activate, 0) AS is_active,
-      x.total_shifts,
-      x.overtime_shifts,
-      CASE WHEN x.total_shifts > 0
-           THEN 100.0 * x.overtime_shifts / x.total_shifts ELSE 0 END AS overtime_pct,
-      CAST(x.first_date AS STRING) AS first_date,
-      CAST(x.last_date AS STRING) AS last_date
-    FROM employee_shift x
-    LEFT JOIN {DB}.tbl_user_info e ON x.user_guid = e.user_guid
+      user_guid,
+      user_guid AS employee,
+      COUNT(*) AS total_shifts,
+      SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) AS overtime_shifts,
+      CASE WHEN COUNT(*) > 0
+           THEN 100.0 * SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) / COUNT(*)
+           ELSE 0 END AS overtime_pct,
+      CAST(MIN(work_date) AS STRING) AS first_date,
+      CAST(MAX(work_date) AS STRING) AS last_date
+    FROM {DB}.overtime_worker_shift
+    WHERE user_guid IS NOT NULL
+      AND TRIM(user_guid) <> ''
+    GROUP BY user_guid
     """
     df = _statement_frame(sql)
     for col in ("total_shifts", "overtime_shifts", "overtime_pct"):
