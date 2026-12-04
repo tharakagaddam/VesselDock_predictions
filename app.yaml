@@ -4,6 +4,6 @@ command:
   - python cleanup_snapshots.py & exec streamlit run streamlit_app.py --server.port 8000
 env:
   - name: DATABRICKS_WAREHOUSE_ID
-    value: "c1b576e1681e603b"
+    valueFrom: sql-warehouse
   - name: GENIE_SPACE_ID
     valueFrom: genie-space
