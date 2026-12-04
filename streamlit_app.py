@@ -914,84 +914,62 @@ elif page == "Employee Overtime":
 
 elif page == "Vessel Delay":
     page_header("Vessel Delay", "Predict whether a scheduled vessel will arrive later than planned.")
+    try:
+        vessel_df = get_vessel_schedule_data()
+        fleet = vessel_stats_frame()
+    except Exception as error:
+        st.error("Unable to load vessel data from Unity Catalog.")
+        st.exception(error)
+        vessel_df, fleet = pd.DataFrame(), pd.DataFrame()
 
-    selected = st.selectbox(
-        "Vessel schedule",
-        [r["l"] for r in VESSEL_RECORDS],
-        index=None,
-        placeholder="Search by vessel, customer or date",
-    )
-
-    ideas = [
-        "Which vessels arrived late this year?",
-        "Average delay days by vessel",
-        "Vessel count by terminal",
-    ]
-
-    if selected:
-        rec = VESSEL_LOOKUP[selected]
-        total_sch, late_count, delay_rate, avg_delay = VESSEL_STATS.get(rec["n"], [0, 0, 0, 0])
-        ideas = [
-            f"Show all arrivals for vessel {rec['n']} with delay days",
-            f"Average delay for {rec['n']} by year",
-            "Which vessels arrived late this year?",
-        ]
-
-        kpi_row([
-            ("Vessel", rec["n"]),
-            ("Customer", rec["c"]),
-            ("Scheduled arrival", rec["d"]),
-            ("Cargo", f"{rec['t']:,.0f} MT"),
-        ])
-
-        with st.container(border=True):
-            section_title("Historical performance", f"All recorded schedules for {rec['n']}")
-            left, right = st.columns([3, 2])
-            with left:
-                k1, k2, k3 = st.columns(3)
-                k1.markdown(kpi_html("Schedules", total_sch), unsafe_allow_html=True)
-                k2.markdown(kpi_html("Late arrivals", late_count), unsafe_allow_html=True)
-                k3.markdown(kpi_html("Avg delay", f"{avg_delay:.1f} days"), unsafe_allow_html=True)
-            with right:
-                rate_bar("Historical delay rate", delay_rate)
-                fleet = vessel_stats_frame()
-                fleet_rate = fleet["late"].sum() / fleet["schedules"].sum() * 100 if fleet["schedules"].sum() else 0
-                rate_bar("Fleet average", fleet_rate)
-
-            run = st.button("Run prediction", type="primary", icon=":material/play_arrow:")
-
-        if run:
-            with st.spinner("Requesting prediction..."):
-                try:
-                    result = predict(VESSEL_ENDPOINT, rec["f"])
-                    description = (
-                        "High delay risk: predicted to arrive late." if result == 1
-                        else "Low delay risk: no calendar-day delay predicted."
-                    )
-                    save_result("Vessel Delay", result, f"{rec['n']}: {description}")
-                    result_panel(
-                        f"{rec['n']}, arriving {rec['d']}",
-                        result, description,
-                        f"Historical delay rate {delay_rate}% across {total_sch} schedules. "
-                        "The model predicts calendar-day lateness, not hours of delay.",
-                        positive=(result == 1),
-                    )
-                except Exception as error:
-                    st.error("Prediction failed. See details below.")
-                    st.exception(error)
+    if vessel_df.empty:
+        st.info("No vessel schedules with matching model feature records were found in Unity Catalog.")
     else:
-        with st.container(border=True):
-            section_title("Fleet delay overview", "Each point is a vessel. Point size shows average delay in days.")
-            vs = vessel_stats_frame()
-            fig = px.scatter(
-                vs, x="schedules", y="delay_rate", size=vs["avg_delay"].clip(lower=0) + 1,
-                hover_name="vessel", size_max=26,
-                hover_data={"schedules": True, "late": True, "avg_delay": ":.1f", "delay_rate": ":.1f"},
-                labels={"schedules": "Schedules", "delay_rate": "Delay rate (%)", "late": "Late", "avg_delay": "Avg delay (days)"},
-            )
-            fig.update_traces(marker=dict(color=SKY_600, opacity=0.55, line=dict(width=1, color=SKY_700)))
-            st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="vd_scatter", config=CHART_CONFIG)
-
+        selected = st.selectbox("Vessel schedule", vessel_df["schedule_label"].tolist(), index=None, placeholder="Search by vessel, customer or arrival date")
+        if selected:
+            rec = vessel_df.loc[vessel_df["schedule_label"] == selected].iloc[0].to_dict()
+            vessel_name = str(rec.get("vessel") or "Unnamed vessel")
+            hist = fleet[fleet["vessel"] == vessel_name] if not fleet.empty else pd.DataFrame()
+            if hist.empty:
+                total_sch, late_count, delay_rate, avg_delay = 0, 0, 0.0, 0.0
+            else:
+                h = hist.iloc[0]
+                total_sch, late_count = int(h["schedules"]), int(h["late"])
+                delay_rate, avg_delay = float(h["delay_rate"]), float(h["avg_delay"])
+            cargo = float(rec.get("cargo_tonnage") or 0)
+            units = rec.get("units") or ""
+            kpi_row([("Vessel", vessel_name), ("Customer", rec.get("customer_name") or "Unknown"), ("Scheduled arrival", rec.get("scheduled_arrival") or "Not available"), ("Cargo", f"{cargo:,.0f} {units}")])
+            with st.container(border=True):
+                section_title("Historical performance", f"Recorded schedules for {vessel_name}")
+                left, right = st.columns([3, 2])
+                with left:
+                    k1, k2, k3 = st.columns(3)
+                    k1.markdown(kpi_html("Schedules", total_sch), unsafe_allow_html=True)
+                    k2.markdown(kpi_html("Late arrivals", late_count), unsafe_allow_html=True)
+                    k3.markdown(kpi_html("Avg delay", f"{avg_delay:.1f} days"), unsafe_allow_html=True)
+                with right:
+                    rate_bar("Historical delay rate", delay_rate)
+                    fleet_rate = fleet["late"].sum() / fleet["modelled_schedules"].sum() * 100 if not fleet.empty and fleet["modelled_schedules"].sum() else 0
+                    rate_bar("Fleet average", fleet_rate)
+                run = st.button("Run prediction", type="primary", icon=":material/play_arrow:")
+            if run:
+                with st.spinner("Requesting live model prediction..."):
+                    try:
+                        features = vessel_model_features(rec)
+                        result = predict(VESSEL_ENDPOINT, features)
+                        description = "Predicted late arrival." if result == 1 else "Predicted on-time arrival."
+                        save_result("Vessel Delay", result, f"{vessel_name}: {description}")
+                        arrival = rec.get("scheduled_arrival") or "date unavailable"
+                        result_panel(f"{vessel_name}, scheduled {arrival}", result, description, "Prediction generated from the selected schedule model features. Historical metrics are shown separately.", positive=(result == 1))
+                    except Exception as error:
+                        st.error("Prediction failed. See details below.")
+                        st.exception(error)
+        else:
+            with st.container(border=True):
+                section_title("Fleet delay overview", "Live vessel schedule aggregates from Unity Catalog.")
+                fig = px.scatter(fleet, x="schedules", y="delay_rate", size=fleet["avg_delay"].clip(lower=0) + 1, hover_name="vessel", size_max=26, hover_data={"schedules": True, "late": True, "avg_delay": ":.1f", "delay_rate": ":.1f"}, labels={"schedules": "Schedules", "delay_rate": "Delay rate (%)", "late": "Late", "avg_delay": "Avg delay (days)"})
+                fig.update_traces(marker=dict(color=SKY_600, opacity=0.55, line=dict(width=1, color=SKY_700)))
+                st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="vd_scatter", config=CHART_CONFIG)
 
 elif page == "Prediction Trends":
     page_header("Prediction Trends", "Predictions submitted during the current session.")
