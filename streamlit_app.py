@@ -60,8 +60,8 @@ html,body,.stApp,button,input,textarea,select { font-family:Inter,system-ui,sans
 [data-testid="stHeader"] { background:rgba(23,36,58,.82); backdrop-filter:blur(12px); }
 [data-testid="stAppViewContainer"] { background:transparent; }
 .block-container { max-width:1500px; padding:1.55rem 2.1rem 3rem; }
-[data-testid="stHorizontalBlock"] { gap:1.1rem !important; align-items:stretch; }
-[data-testid="stVerticalBlock"] { gap:1.05rem !important; }
+[data-testid="stHorizontalBlock"] { column-gap:1.35rem !important; row-gap:1.35rem !important; align-items:stretch; }
+[data-testid="stVerticalBlock"] { gap:1.35rem !important; }
 [data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border-color:#3A506D !important; overflow:hidden; }
 /* Keep the four dashboard KPI cards on one desktop row. */
 [data-testid="stHorizontalBlock"]:has(.kpi) { flex-wrap:nowrap !important; gap:.85rem !important; }
@@ -96,15 +96,20 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .insight-label { color:#9FB3C9; font-size:.7rem; font-weight:750; text-transform:uppercase; letter-spacing:.09em; }
 .insight-value { color:#F4F7FB; font-size:1.08rem; font-weight:750; margin-top:7px; }
 .insight-detail { color:#A9BBD0; font-size:.8rem; margin-top:3px; }
-.overview-section { margin-top:22px; margin-bottom:10px; }
+.overview-section { display:block; height:1.6rem; width:100%; clear:both; }
 
 [data-testid="stVerticalBlockBorderWrapper"] { background:rgba(31,48,72,.94); border:1px solid #394F6C !important; border-radius:12px; box-shadow:0 7px 22px rgba(5,14,27,.12); margin-bottom:.2rem; }
-[data-testid="stVerticalBlockBorderWrapper"] > div { padding:1rem 1.1rem; }
+[data-testid="stVerticalBlockBorderWrapper"] > div { padding:1.15rem 1.2rem; }
+/* Give each dashboard visual its own breathing room. */
+[data-testid="stPlotlyChart"] { padding-top:.35rem; padding-bottom:.35rem; }
+.insight-card { min-height:112px; }
+.page-header { margin-bottom:1.6rem; }
+.kpi { min-height:116px; }
 [data-testid="stHorizontalBlock"] > [data-testid="column"] { min-width:0; }
 [data-testid="stPlotlyChart"] { width:100%; }
 @media(max-width:900px) {
-  [data-testid="stHorizontalBlock"] { gap:.85rem !important; }
-  [data-testid="stVerticalBlock"] { gap:.8rem !important; }
+  [data-testid="stHorizontalBlock"] { column-gap:.9rem !important; row-gap:1rem !important; }
+  [data-testid="stVerticalBlock"] { gap:1rem !important; }
 }
 hr { border-color:#344A66; }
 .badge.neutral { background:#2B405D; color:#D0DBE8; border-color:#435B79; }
