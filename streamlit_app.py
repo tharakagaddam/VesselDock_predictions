@@ -90,14 +90,27 @@ div[data-testid="stPopover"] {
   position:fixed !important; right:26px !important; bottom:22px !important;
   z-index:10000 !important; width:142px !important;
 }
-div[data-testid="stPopover"] > button {
+div[data-testid="stPopover"] > button,
+div[data-testid="stPopover"] button {
   width:142px !important; min-height:48px; border-radius:26px !important;
-  background:#C9424B !important; color:#FFFFFF !important;
-  border:1px solid #D94B50 !important; font-weight:750 !important;
-  box-shadow:0 8px 24px rgba(0,0,0,.34) !important;
+  background:#C9424B !important; background-color:#C9424B !important;
+  color:#FFFFFF !important; border:1px solid #D94B50 !important;
+  font-weight:750 !important; box-shadow:0 8px 24px rgba(0,0,0,.34) !important;
 }
-div[data-testid="stPopover"] > button:hover { background:#AD343D !important; }
-div[data-testid="stPopoverBody"] { width:min(520px, calc(100vw - 32px)) !important; max-height:72vh !important; overflow-y:auto !important; }
+div[data-testid="stPopover"] > button:hover,
+div[data-testid="stPopover"] button:hover { background:#AD343D !important; background-color:#AD343D !important; color:#FFFFFF !important; }
+div[data-testid="stPopoverBody"] {
+  width:min(520px, calc(100vw - 32px)) !important; max-height:72vh !important;
+  overflow-y:auto !important; background:#1B2A40 !important;
+  border:1px solid #C9424B !important; border-radius:16px !important;
+}
+div[data-testid="stPopoverBody"] [data-testid="stVerticalBlockBorderWrapper"] {
+  background:#263A56 !important; border-color:#A83A43 !important;
+}
+div[data-testid="stPopoverBody"] input,
+div[data-testid="stPopoverBody"] textarea {
+  background:#17243A !important; color:#F4F7FB !important;
+}
 .help-dot { display:inline-flex; align-items:center; justify-content:center; color:#8FC5D8; font-size:.78rem; cursor:help; margin-left:4px; }
 .kpi { cursor:help; }
 .kpi-label { display:flex; align-items:center; gap:5px; }
@@ -958,11 +971,6 @@ elif page == "Vessel Delay":
 elif page == "Prediction Trends":
     page_header("Prediction Trends", "Predictions submitted during the current session.")
     show_trends()
-    genie_panel("trends", [
-        "Compare late arrivals by year",
-        "Overtime shifts by month for the last 12 months",
-        "Average delay days by arrival month",
-    ])
 
 elif page == "Genie Assistant":
     page_header("Genie Assistant", "Ask questions about vessels, overtime and cargo. Answers come from your Databricks tables.")
