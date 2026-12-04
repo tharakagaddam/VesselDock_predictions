@@ -85,31 +85,45 @@ h1,h2,h3,h4 { color:#F4F7FB; letter-spacing:-.02em; } p,li { color:#BCC9D8; }
 .side-stat { display:flex; justify-content:space-between; color:#9EADC0; padding:8px 3px; border-bottom:1px solid #2D405B; }
 .side-stat b { color:#EDF2F8; } .status-dot { background:#D94B50; }
 .sidebar-ask-spacer { height:1.2rem; }
-/* Floating Ask AI popover launcher, pinned to the bottom-right on every page. */
-div[data-testid="stPopover"] {
+/* Persistent red Ask AI launcher at the lower-right. */
+div[class*="st-key-floating_ask_ai"] {
   position:fixed !important; right:26px !important; bottom:22px !important;
-  z-index:10000 !important; width:142px !important;
+  z-index:10002 !important; width:142px !important;
 }
-div[data-testid="stPopover"] > button,
-div[data-testid="stPopover"] button {
+div[class*="st-key-floating_ask_ai"] button {
   width:142px !important; min-height:48px; border-radius:26px !important;
-  background:#C9424B !important; background-color:#C9424B !important;
-  color:#FFFFFF !important; border:1px solid #D94B50 !important;
-  font-weight:750 !important; box-shadow:0 8px 24px rgba(0,0,0,.34) !important;
+  background:#C9424B !important; color:#FFFFFF !important;
+  border:1px solid #D94B50 !important; font-weight:750 !important;
+  box-shadow:0 8px 24px rgba(0,0,0,.34) !important;
 }
-div[data-testid="stPopover"] > button:hover,
-div[data-testid="stPopover"] button:hover { background:#AD343D !important; background-color:#AD343D !important; color:#FFFFFF !important; }
-div[data-testid="stPopoverBody"] {
-  width:min(520px, calc(100vw - 32px)) !important; max-height:72vh !important;
-  overflow-y:auto !important; background:#1B2A40 !important;
-  border:1px solid #C9424B !important; border-radius:16px !important;
+div[class*="st-key-floating_ask_ai"] button:hover { background:#AD343D !important; color:#FFFFFF !important; }
+/* Right-side assistant drawer; page remains visible beside it. */
+div[class*="st-key-ask_ai_drawer"] {
+  position:fixed !important; top:76px !important; right:18px !important;
+  bottom:84px !important; width:min(480px, calc(100vw - 36px)) !important;
+  z-index:10001 !important; overflow-y:auto !important;
+  padding:18px !important; border-radius:18px !important;
+  background:#1B2A40 !important; border:1px solid #C9424B !important;
+  box-shadow:0 16px 48px rgba(0,0,0,.48) !important;
 }
-div[data-testid="stPopoverBody"] [data-testid="stVerticalBlockBorderWrapper"] {
-  background:#263A56 !important; border-color:#A83A43 !important;
+.ask-ai-drawer-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  color:#F4F7FB; font-size:1.05rem; font-weight:800;
+  padding:4px 2px 14px; margin-bottom:14px; border-bottom:1px solid #40536D;
 }
-div[data-testid="stPopoverBody"] input,
-div[data-testid="stPopoverBody"] textarea {
+.ask-ai-drawer-tag {
+  color:#FFDDE0; background:#71323B; border:1px solid #A64A54;
+  border-radius:20px; padding:4px 9px; font-size:.68rem; font-weight:700;
+}
+div[class*="st-key-ask_ai_drawer"] [data-testid="stVerticalBlockBorderWrapper"] {
+  background:#263A56 !important; border-color:#526780 !important;
+}
+div[class*="st-key-ask_ai_drawer"] input,
+div[class*="st-key-ask_ai_drawer"] textarea {
   background:#17243A !important; color:#F4F7FB !important;
+}
+@media(max-width:700px) {
+  div[class*="st-key-ask_ai_drawer"] { top:62px !important; right:8px !important; bottom:78px !important; width:calc(100vw - 16px) !important; }
 }
 .help-dot { display:inline-flex; align-items:center; justify-content:center; color:#8FC5D8; font-size:.78rem; cursor:help; margin-left:4px; }
 .kpi { cursor:help; }
@@ -642,17 +656,33 @@ with st.sidebar:
     )
 
 
-# Floating Ask AI popover, available on every page without navigation.
-with st.popover("Ask AI", icon=":material/auto_awesome:", help="Open the logistics AI assistant"):
-    genie_panel(
-        "floating",
-        [
-            "Which vessels have the highest delay rate?",
-            "Show monthly overtime trends",
-            "How many vessel schedules are available?",
-        ],
-        title="Logistics AI Assistant",
-    )
+# Floating Ask AI launcher and slide-out assistant drawer, available on every page.
+st.session_state.setdefault("ask_ai_open", False)
+if st.button(
+    "Ask AI" if not st.session_state.ask_ai_open else "Close AI",
+    key="floating_ask_ai",
+    icon=":material/auto_awesome:" if not st.session_state.ask_ai_open else ":material/close:",
+    type="primary",
+):
+    st.session_state.ask_ai_open = not st.session_state.ask_ai_open
+    st.rerun()
+
+if st.session_state.ask_ai_open:
+    with st.container(key="ask_ai_drawer"):
+        st.markdown(
+            '<div class="ask-ai-drawer-heading"><span>Logistics AI Assistant</span>'
+            '<span class="ask-ai-drawer-tag">Databricks Genie</span></div>',
+            unsafe_allow_html=True,
+        )
+        genie_panel(
+            "floating",
+            [
+                "Which vessels have the highest delay rate?",
+                "Show monthly overtime trends",
+                "How many vessel schedules are available?",
+            ],
+            title="Ask a question",
+        )
 
 # ---------------------------------------------------------------------------
 # Shared: prediction trends
@@ -884,7 +914,6 @@ elif page == "Employee Overtime":
             fig.update_layout(yaxis_title="Employees", bargap=0.04)
             st.plotly_chart(style_fig(fig, 300), use_container_width=True, key="ot_hist", config=CHART_CONFIG)
 
-    genie_panel("overtime", ideas)
 
 elif page == "Vessel Delay":
     page_header("Vessel Delay", "Predict whether a scheduled vessel will arrive later than planned.")
@@ -966,7 +995,6 @@ elif page == "Vessel Delay":
             fig.update_traces(marker=dict(color=SKY_600, opacity=0.55, line=dict(width=1, color=SKY_700)))
             st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="vd_scatter", config=CHART_CONFIG)
 
-    genie_panel("vessel", ideas)
 
 elif page == "Prediction Trends":
     page_header("Prediction Trends", "Predictions submitted during the current session.")
