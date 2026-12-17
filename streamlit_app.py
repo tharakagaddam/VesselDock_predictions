@@ -854,11 +854,11 @@ if page == "Dashboard":
         with st.container(border=True):
             section_title(
                 "Highest delay rate by vessel",
-                "Top 10 vessels · minimum 3 modelled schedules · label shows late / modelled",
+                "Top 10 vessels · minimum 10 modelled schedules · compared with fleet average",
             )
             # Calculate the displayed rate from its numerator and denominator so
             # the chart cannot drift from the counts shown to the user.
-            top = vs[vs["modelled_schedules"] >= 3].copy()
+            top = vs[vs["modelled_schedules"] >= 10].copy()
             if not top.empty:
                 top["delay_rate"] = (
                     100.0 * top["late"] / top["modelled_schedules"].where(top["modelled_schedules"] > 0, 1)
@@ -906,14 +906,23 @@ if page == "Dashboard":
                 )
                 fig.update_xaxes(
                     title="Delay rate",
-                    range=[0, 115],
+                    range=[0, max(10.0, min(100.0, float(top["delay_rate"].max()) * 1.18))],
                     ticksuffix="%",
                     rangemode="tozero",
                     gridcolor="rgba(150,170,195,.16)",
                 )
+                fig.add_vline(
+                    x=late_rate,
+                    line_dash="dash",
+                    line_color="#F2C879",
+                    line_width=2,
+                    annotation_text=f"Fleet average {late_rate:.1f}%",
+                    annotation_position="top",
+                    annotation_font_color="#F2D9A5",
+                )
                 fig.update_layout(
                     height=390,
-                    margin=dict(l=8, r=105, t=12, b=42),
+                    margin=dict(l=8, r=105, t=30, b=42),
                     yaxis_title=None,
                     showlegend=False,
                 )
@@ -930,7 +939,7 @@ if page == "Dashboard":
                     config=CHART_CONFIG,
                 )
             else:
-                st.info("No vessels have at least 3 modelled schedules in the current data snapshot.")
+                st.info("No vessels have at least 10 modelled schedules in the current data snapshot.")
     with right:
         with st.container(border=True):
             section_title("Employees by overtime level", "Share of shifts worked as overtime")
@@ -944,7 +953,7 @@ if page == "Dashboard":
             })
             fig = px.bar(bands, x="level", y="employees", text="employees", color="level",
                          color_discrete_sequence=[SKY_200, SKY_400, SKY_700])
-            fig.update_traces(textposition="outside", textfont_color=GRAY_700, marker_line_width=0)
+            fig.update_traces(textposition="outside", textfont_color="#E8F1F8", cliponaxis=False, marker_line_width=0)
             fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title=None)
             st.plotly_chart(style_fig(fig, 390), use_container_width=True, key="dash_emp", config=CHART_CONFIG)
 
@@ -956,7 +965,9 @@ if page == "Dashboard":
         tooltip="These summaries are calculated from the same live dashboard data used by the charts above.",
     )
     highlight_cols = st.columns(3)
-    eligible_vessels = vs[vs["modelled_schedules"] > 0] if not vs.empty else vs
+    # Use the same minimum sample threshold as the ranked vessel chart.
+    MIN_VESSEL_SAMPLE = 10
+    eligible_vessels = vs[vs["modelled_schedules"] >= MIN_VESSEL_SAMPLE] if not vs.empty else vs
     top_vessel = (
         eligible_vessels.sort_values(["delay_rate", "late", "modelled_schedules"], ascending=[False, False, False]).iloc[0]
         if not eligible_vessels.empty else None
@@ -970,8 +981,9 @@ if page == "Dashboard":
             str(top_vessel["vessel"]) if top_vessel is not None else "No vessel data",
             (
                 f'{float(top_vessel["delay_rate"]):.1f}% delay · '
-                f'{int(top_vessel["late"]):,} of {int(top_vessel["modelled_schedules"]):,} modelled schedules'
-            ) if top_vessel is not None else "No modelled vessel schedules available",
+                f'{int(top_vessel["late"]):,} of {int(top_vessel["modelled_schedules"]):,} modelled schedules '
+                f'(minimum {MIN_VESSEL_SAMPLE})'
+            ) if top_vessel is not None else f"No vessels meet the {MIN_VESSEL_SAMPLE}-schedule ranking threshold",
         ),
         (
             "Employees above 50% overtime",
@@ -979,9 +991,9 @@ if page == "Dashboard":
             f"{high_overtime_count:,} of {employee_count:,} employees exceed the high-overtime threshold",
         ),
         (
-            "Modelled schedule coverage",
-            f"{int(modelled_sched):,} / {int(total_sched):,}",
-            f"Modelled / named schedules · {coverage_pct:.1f}% coverage across {vs['vessel'].nunique():,} vessels",
+            "Schedules not yet modelled",
+            f"{max(0, int(total_sched - modelled_sched)):,}",
+            f"{int(modelled_sched):,} of {int(total_sched):,} named schedules modelled · {coverage_pct:.1f}% coverage",
         ),
     ]
     for col, (label, value, detail) in zip(highlight_cols, highlights):
