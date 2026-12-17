@@ -811,17 +811,85 @@ if page == "Dashboard":
     left, right = st.columns([3, 2])
     with left:
         with st.container(border=True):
-            section_title("Highest delay rate by vessel", "Vessels with at least 3 schedules")
-            top = vs[vs["schedules"] >= 3]
-            top = (top if not top.empty else vs).sort_values("delay_rate", ascending=False).head(10).sort_values("delay_rate")
-            fig = px.bar(
-                top, x="delay_rate", y="vessel", orientation="h", text="delay_rate",
-                hover_data={"schedules": True, "late": True, "avg_delay": ":.1f"},
-                labels={"delay_rate": "Delay rate (%)", "vessel": "", "avg_delay": "Avg delay (days)"},
+            section_title(
+                "Highest delay rate by vessel",
+                "Top 10 vessels · minimum 3 modelled schedules · label shows late / modelled",
             )
-            fig.update_traces(marker_color=SKY_600, texttemplate="%{text:.0f}%", textposition="outside",
-                              textfont_color=GRAY_700, marker_line_width=0)
-            st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="dash_vessels", config=CHART_CONFIG)
+            # Calculate the displayed rate from its numerator and denominator so
+            # the chart cannot drift from the counts shown to the user.
+            top = vs[vs["modelled_schedules"] >= 3].copy()
+            if not top.empty:
+                top["delay_rate"] = (
+                    100.0 * top["late"] / top["modelled_schedules"].where(top["modelled_schedules"] > 0, 1)
+                )
+                top = (
+                    top.sort_values(
+                        ["delay_rate", "late", "modelled_schedules"],
+                        ascending=[False, False, False],
+                    )
+                    .head(10)
+                    .sort_values(["delay_rate", "vessel"], ascending=[True, True])
+                )
+                top["late_share"] = top.apply(
+                    lambda row: f'{row["delay_rate"]:.1f}% · {int(row["late"]):,}/{int(row["modelled_schedules"]):,}',
+                    axis=1,
+                )
+                fig = px.bar(
+                    top,
+                    x="delay_rate",
+                    y="vessel",
+                    orientation="h",
+                    text="late_share",
+                    custom_data=["late", "modelled_schedules", "schedules", "avg_delay"],
+                    labels={
+                        "delay_rate": "Delay rate (%)",
+                        "vessel": "",
+                        "avg_delay": "Average delay (days)",
+                    },
+                )
+                fig.update_traces(
+                    marker_color=SKY_600,
+                    texttemplate="%{text}",
+                    textposition="outside",
+                    textfont_color="#DCE7F2",
+                    cliponaxis=False,
+                    marker_line_width=0,
+                    hovertemplate=(
+                        "<b>%{y}</b><br>"
+                        "Delay rate: %{x:.1f}%<br>"
+                        "Late / modelled: %{customdata[0]:,.0f} / %{customdata[1]:,.0f}<br>"
+                        "All named schedules: %{customdata[2]:,.0f}<br>"
+                        "Average delay: %{customdata[3]:.1f} days"
+                        "<extra></extra>"
+                    ),
+                )
+                fig.update_xaxes(
+                    title="Delay rate",
+                    range=[0, 115],
+                    ticksuffix="%",
+                    rangemode="tozero",
+                    gridcolor="rgba(150,170,195,.16)",
+                )
+                fig.update_layout(
+                    height=390,
+                    margin=dict(l=8, r=105, t=12, b=42),
+                    yaxis_title=None,
+                    showlegend=False,
+                )
+                if top["delay_rate"].nunique() == 1:
+                    st.caption(
+                        "All displayed vessels currently have the same delay rate. "
+                        "The labels show each vessel's late and modelled schedule counts; "
+                        "equal rates are retained rather than artificially altered."
+                    )
+                st.plotly_chart(
+                    style_fig(fig, 390),
+                    use_container_width=True,
+                    key="dash_vessels",
+                    config=CHART_CONFIG,
+                )
+            else:
+                st.info("No vessels have at least 3 modelled schedules in the current data snapshot.")
     with right:
         with st.container(border=True):
             section_title("Employees by overtime level", "Share of shifts worked as overtime")
