@@ -58,8 +58,9 @@ def _statement_frame(sql: str) -> pd.DataFrame:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def dashboard_vessel_frame() -> pd.DataFrame:
-    # Collapse the model dataset to one record per schedule before joining so
-    # repeated feature rows cannot inflate schedule counts.
+    # Deduplicate model features to one outcome per schedule, then group
+    # vessel names case-insensitively with normalized internal whitespace.
+    # ship_id is intentionally not used because it is sparsely populated.
     sql = f"""
     WITH model_by_schedule AS (
       SELECT vessel_schedule_guid,
@@ -67,35 +68,65 @@ def dashboard_vessel_frame() -> pd.DataFrame:
              MAX(delay_days) AS delay_days
       FROM {DB}.vessel_delay_model_data
       GROUP BY vessel_schedule_guid
+    ),
+    schedule_base AS (
+      SELECT
+        s.vessel_schedule_guid,
+        TRIM(s.name) AS vessel_name,
+        LOWER(REGEXP_REPLACE(TRIM(s.name), '[[:space:]]+', ' ')) AS vessel_key,
+        m.late_label,
+        m.delay_days
+      FROM {DB}.tbl_vessel_schedule s
+      LEFT JOIN model_by_schedule m
+        ON s.vessel_schedule_guid = m.vessel_schedule_guid
+      WHERE COALESCE(s.delete_flag, 0) = 0
+        AND s.name IS NOT NULL
+        AND TRIM(s.name) <> ''
+    ),
+    name_variants AS (
+      SELECT
+        vessel_key,
+        vessel_name,
+        COUNT(DISTINCT vessel_schedule_guid) AS name_schedule_count,
+        ROW_NUMBER() OVER (
+          PARTITION BY vessel_key
+          ORDER BY COUNT(DISTINCT vessel_schedule_guid) DESC,
+                   LOWER(vessel_name), vessel_name
+        ) AS name_rank
+      FROM schedule_base
+      GROUP BY vessel_key, vessel_name
+    ),
+    vessel_totals AS (
+      SELECT
+        vessel_key,
+        COUNT(DISTINCT vessel_schedule_guid) AS schedules,
+        COUNT(DISTINCT CASE WHEN late_label IS NOT NULL
+                            THEN vessel_schedule_guid END) AS modelled_schedules,
+        COUNT(DISTINCT CASE WHEN late_label = 1
+                            THEN vessel_schedule_guid END) AS late,
+        AVG(CASE WHEN late_label = 1
+                 THEN CAST(delay_days AS DOUBLE) END) AS avg_delay
+      FROM schedule_base
+      GROUP BY vessel_key
     )
     SELECT
-      TRIM(s.name) AS vessel,
-      COUNT(DISTINCT s.vessel_schedule_guid) AS schedules,
-      COUNT(DISTINCT CASE WHEN m.late_label IS NOT NULL
-                          THEN s.vessel_schedule_guid END) AS modelled_schedules,
-      COUNT(DISTINCT CASE WHEN m.late_label = 1
-                          THEN s.vessel_schedule_guid END) AS late,
-      CASE WHEN COUNT(DISTINCT CASE WHEN m.late_label IS NOT NULL
-                                    THEN s.vessel_schedule_guid END) > 0
-           THEN 100.0 * COUNT(DISTINCT CASE WHEN m.late_label = 1
-                                            THEN s.vessel_schedule_guid END)
-                / COUNT(DISTINCT CASE WHEN m.late_label IS NOT NULL
-                                      THEN s.vessel_schedule_guid END)
+      names.vessel_name AS vessel,
+      totals.schedules,
+      totals.modelled_schedules,
+      totals.late,
+      CASE WHEN totals.modelled_schedules > 0
+           THEN 100.0 * totals.late / totals.modelled_schedules
            ELSE 0 END AS delay_rate,
-      AVG(CASE WHEN m.late_label = 1 THEN CAST(m.delay_days AS DOUBLE) END) AS avg_delay
-    FROM {DB}.tbl_vessel_schedule s
-    LEFT JOIN model_by_schedule m
-      ON s.vessel_schedule_guid = m.vessel_schedule_guid
-    WHERE COALESCE(s.delete_flag, 0) = 0
-      AND s.name IS NOT NULL
-      AND TRIM(s.name) <> ''
-    GROUP BY TRIM(s.name)
+      totals.avg_delay
+    FROM vessel_totals totals
+    INNER JOIN name_variants names
+      ON totals.vessel_key = names.vessel_key
+     AND names.name_rank = 1
     """
     df = _statement_frame(sql)
     for col in ("schedules", "modelled_schedules", "late", "delay_rate", "avg_delay"):
         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
     return df
-
 
 @st.cache_data(ttl=60, show_spinner=False)
 def dashboard_employee_frame() -> pd.DataFrame:
