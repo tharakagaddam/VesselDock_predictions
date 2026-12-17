@@ -237,6 +237,42 @@ div[data-testid="stExpander"] summary { color:#D7E3EF; font-weight:650; }
   [data-testid="stHorizontalBlock"]:has(.kpi) > [data-testid="column"] { flex:1 1 calc(50% - .5rem) !important; width:auto !important; }
 }
 
+/* Reliable accessible hover/focus tooltips for custom information icons. */
+.help-dot,.kpi-info { position:relative; z-index:5; }
+.help-dot::after,.kpi-info::after {
+  content:attr(data-tooltip);
+  position:absolute; left:50%; bottom:calc(100% + 10px);
+  transform:translate(-50%, 4px);
+  width:max-content; max-width:min(280px, 72vw);
+  white-space:normal; text-align:left; line-height:1.45;
+  padding:9px 11px; border-radius:8px;
+  background:#0D1929; color:#F4F7FB;
+  border:1px solid #526B88; box-shadow:0 8px 24px rgba(0,0,0,.38);
+  font:500 12px/1.45 Inter,system-ui,sans-serif;
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .14s ease, transform .14s ease;
+}
+.help-dot:hover::after,.help-dot:focus::after,
+.kpi-info:hover::after,.kpi-info:focus::after {
+  opacity:1; visibility:visible; transform:translate(-50%,0);
+}
+.help-dot:focus,.kpi-info:focus { outline:2px solid #8FC5D8; outline-offset:3px; }
+
+/* Consistent dashboard chart row and operational highlight cards. */
+.dashboard-chart-card { height:100%; min-height:465px; }
+.insight-card {
+  box-sizing:border-box; height:100%; min-height:138px;
+  display:flex; flex-direction:column; justify-content:flex-start;
+  padding:18px 19px !important; gap:7px;
+  border-radius:14px !important;
+  background:linear-gradient(145deg,rgba(39,61,88,.98),rgba(29,46,69,.98)) !important;
+  border:1px solid #405873 !important;
+  box-shadow:0 8px 22px rgba(4,12,24,.16) !important;
+}
+.insight-label { line-height:1.35; min-height:2.2em; }
+.insight-value { line-height:1.25; overflow-wrap:anywhere; }
+.insight-detail { line-height:1.45; overflow-wrap:anywhere; }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -319,7 +355,12 @@ def page_header(title, subtitle):
 def section_title(title, subtitle=None, tooltip=None):
     sub = f'<div class="section-sub">{esc(subtitle)}</div>' if subtitle else ""
     tip = tooltip or subtitle or title
-    st.markdown(f'<div class="section-title">{esc(title)} <span class="help-dot" role="img" aria-label="More information: {esc(tip)}" title="{esc(tip)}">i</span></div>{sub}', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="section-title">{esc(title)} '
+        f'<span class="help-dot" tabindex="0" role="button" aria-label="More information" '
+        f'data-tooltip="{esc(tip)}">i</span></div>{sub}',
+        unsafe_allow_html=True,
+    )
 
 
 def kpi_html(label, value, sub="", accent=False):
@@ -333,7 +374,7 @@ def kpi_html(label, value, sub="", accent=False):
     tip = tips.get(label, sub or label)
     return (
         f'<div class="{cls}"><div class="kpi-label"><span class="kpi-label-text">{esc(label)}</span>'
-        f'<span class="kpi-info" role="img" aria-label="More information: {esc(tip)}" title="{esc(tip)}">i</span></div>'
+        f'<span class="kpi-info" tabindex="0" role="button" aria-label="More information" data-tooltip="{esc(tip)}">i</span></div>'
         f'<div class="kpi-value">{esc(value)}</div>'
         f'<div class="kpi-sub">{esc(sub) if sub else "&nbsp;"}</div></div>'
     )
@@ -905,19 +946,43 @@ if page == "Dashboard":
                          color_discrete_sequence=[SKY_200, SKY_400, SKY_700])
             fig.update_traces(textposition="outside", textfont_color=GRAY_700, marker_line_width=0)
             fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title=None)
-            st.plotly_chart(style_fig(fig, 360), use_container_width=True, key="dash_emp", config=CHART_CONFIG)
+            st.plotly_chart(style_fig(fig, 390), use_container_width=True, key="dash_emp", config=CHART_CONFIG)
 
-    # Operational highlights derived from the same dashboard data frames.
+    # Operational highlights with context, using the same verified dashboard frames.
     st.markdown('<div class="overview-section"></div>', unsafe_allow_html=True)
-    section_title("Operational highlights", "A quick read of the current vessel and workforce snapshot")
+    section_title(
+        "Operational highlights",
+        "Key exceptions and data coverage from the current vessel and workforce snapshot",
+        tooltip="These summaries are calculated from the same live dashboard data used by the charts above.",
+    )
     highlight_cols = st.columns(3)
-    top_vessel = vs.sort_values("delay_rate", ascending=False).iloc[0] if not vs.empty else None
+    eligible_vessels = vs[vs["modelled_schedules"] > 0] if not vs.empty else vs
+    top_vessel = (
+        eligible_vessels.sort_values(["delay_rate", "late", "modelled_schedules"], ascending=[False, False, False]).iloc[0]
+        if not eligible_vessels.empty else None
+    )
     high_overtime_count = int((emp["p"] > 50).sum()) if not emp.empty else 0
+    employee_count = int(len(emp))
+    coverage_pct = (100.0 * modelled_sched / total_sched) if total_sched else 0.0
     highlights = [
-        ("Highest delay rate", str(top_vessel["vessel"]) if top_vessel is not None else "No vessel data",
-         f"{float(top_vessel['delay_rate']):.1f}% delay rate" if top_vessel is not None else "No schedule records available"),
-        ("High-overtime employees", f"{high_overtime_count:,}", "Employees with more than 50% overtime rate"),
-        ("Schedules analyzed", f"{int(total_sched):,}", f"Across {vs['vessel'].nunique():,} named vessels"),
+        (
+            "Vessel with highest delay",
+            str(top_vessel["vessel"]) if top_vessel is not None else "No vessel data",
+            (
+                f'{float(top_vessel["delay_rate"]):.1f}% delay · '
+                f'{int(top_vessel["late"]):,} of {int(top_vessel["modelled_schedules"]):,} modelled schedules'
+            ) if top_vessel is not None else "No modelled vessel schedules available",
+        ),
+        (
+            "Employees above 50% overtime",
+            f"{high_overtime_count:,}",
+            f"{high_overtime_count:,} of {employee_count:,} employees exceed the high-overtime threshold",
+        ),
+        (
+            "Modelled schedule coverage",
+            f"{int(modelled_sched):,} / {int(total_sched):,}",
+            f"Modelled / named schedules · {coverage_pct:.1f}% coverage across {vs['vessel'].nunique():,} vessels",
+        ),
     ]
     for col, (label, value, detail) in zip(highlight_cols, highlights):
         with col:
