@@ -307,12 +307,12 @@ def get_employee_list():
         total = int(r.get('total_shifts') or 0)
         overtime = int(r.get('overtime_shifts') or 0)
         pct = round(float(r.get('overtime_pct') or 0), 1)
-        name = str(r.get('employee') or guid)
+        name = str(r.get('employee') or guid).strip() or guid
         employees.append({'user_guid': guid, 'employee': name, 'total_shifts': total,
             'overtime_shifts': overtime, 'overtime_pct': pct,
             'first_date': r.get('first_date') or '', 'last_date': r.get('last_date') or '',
             'label': f'{name} · {guid[:8]} · {total} shifts · {pct}% overtime'})
-    return employees
+    return sorted(employees, key=lambda employee: employee["employee"].casefold())
 
 def get_employee_history(user_guid, before_date_str):
     return employee_history(user_guid, before_date_str)
@@ -1047,7 +1047,12 @@ elif page == "Employee Overtime":
 
     employees = get_employee_list()
     emp_map = {e["label"]: e for e in employees}
-    selected_label = st.selectbox("Employee", list(emp_map.keys()), index=None, placeholder="Search by employee ID")
+    selected_label = st.selectbox(
+        "Employee",
+        list(emp_map.keys()),
+        index=None,
+        placeholder="Search by employee name or ID",
+    )
 
     ideas = [
         "How many overtime shifts happened each month?",
@@ -1058,13 +1063,13 @@ elif page == "Employee Overtime":
     if selected_label:
         emp = emp_map[selected_label]
         ideas = [
-            f"How many overtime shifts did employee {emp['user_guid']} work each month?",
+            f"How many overtime shifts did {emp['employee']} (employee ID {emp['user_guid']}) work each month?",
             "Overtime rate by day of week",
             "Top 10 employees by overtime shifts",
         ]
 
         kpi_row([
-            ("Employee ID", emp["user_guid"][:8], emp["user_guid"]),
+            ("Employee", emp["employee"], f"ID: {emp['user_guid']}"),
             ("Total shifts", f"{emp['total_shifts']:,}", f"{emp['first_date']} to {emp['last_date']}"),
             ("Overtime shifts", f"{emp['overtime_shifts']:,}", "Historical"),
             ("Overtime rate", f"{emp['overtime_pct']}%", "Of all shifts"),
@@ -1118,11 +1123,11 @@ elif page == "Employee Overtime":
                     description = (
                         "Likely to work overtime." if result == 1 else "Not expected to work overtime."
                     )
-                    save_result("Employee Overtime", result, f"{emp['user_guid'][:8]}: {description}")
+                    save_result("Employee Overtime", result, f"{emp['employee']} ({emp['user_guid'][:8]}): {description}")
                     left, right = st.columns([3, 2])
                     with left:
                         result_panel(
-                            f"Employee {emp['user_guid'][:8]} on {pred_date:%d %b %Y}, shift {shift}",
+                            f"{emp['employee']} ({emp['user_guid'][:8]}) on {pred_date:%d %b %Y}, shift {shift}",
                             result, description,
                             f"Based on {history['work_days']} previous work days with "
                             f"{history['overtime_days']} overtime days.",
@@ -1144,6 +1149,42 @@ elif page == "Employee Overtime":
             fig.update_traces(marker_color=SKY_600, marker_line_color="#ffffff", marker_line_width=1)
             fig.update_layout(yaxis_title="Employees", bargap=0.04)
             st.plotly_chart(style_fig(fig, 300), use_container_width=True, key="ot_hist", config=CHART_CONFIG)
+
+        with st.container(border=True):
+            section_title(
+                "Employees",
+                f"Highest overtime first. High is {OVERTIME_HIGH_MIN:.0f}%+ of shifts; "
+                f"Low is under {OVERTIME_LOW_MAX:.0f}%.",
+            )
+            roster = employee_frame().copy()
+            roster["level"] = pd.cut(
+                roster["p"],
+                bins=[-float("inf"), OVERTIME_LOW_MAX, OVERTIME_HIGH_MIN, float("inf")],
+                right=False,
+                labels=["Low", "Moderate", "High"],
+            ).astype(str)
+            roster["employee_id"] = roster["user_guid"].astype(str).str[:8]
+            roster["active_period"] = (
+                roster["first_date"].astype(str) + " to " + roster["last_date"].astype(str)
+            )
+            st.dataframe(
+                roster.sort_values(["p", "o", "t"], ascending=[False, False, False])[
+                    ["employee", "employee_id", "level", "t", "o", "p", "active_period"]
+                ],
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "employee": "Employee",
+                    "employee_id": "ID",
+                    "level": "Overtime level",
+                    "t": st.column_config.NumberColumn("Shifts", format="%d"),
+                    "o": st.column_config.NumberColumn("Overtime shifts", format="%d"),
+                    "p": st.column_config.ProgressColumn(
+                        "Overtime rate", format="%.1f%%", min_value=0, max_value=100
+                    ),
+                    "active_period": "Active period",
+                },
+            )
 
 
 elif page == "Vessel Delay":
