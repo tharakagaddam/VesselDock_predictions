@@ -1125,7 +1125,13 @@ elif page == "Vessel Delay":
         if selected:
             rec = vessel_df.loc[vessel_df["schedule_label"] == selected].iloc[0].to_dict()
             vessel_name = str(rec.get("vessel") or "Unnamed vessel")
-            hist = fleet[fleet["vessel"] == vessel_name] if not fleet.empty else pd.DataFrame()
+            # Match normalized vessel names because fleet aggregates collapse
+            # case and repeated whitespace into one canonical vessel.
+            vessel_key = " ".join(vessel_name.casefold().split())
+            hist = (
+                fleet[fleet["vessel"].astype(str).map(lambda value: " ".join(value.casefold().split())) == vessel_key]
+                if not fleet.empty else pd.DataFrame()
+            )
             if hist.empty:
                 total_sch, late_count, delay_rate, avg_delay = 0, 0, 0.0, 0.0
             else:
