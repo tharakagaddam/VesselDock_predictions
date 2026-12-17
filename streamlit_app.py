@@ -200,6 +200,43 @@ div[data-testid="stExpander"] summary { color:#D7E3EF; font-weight:650; }
 
 .empty h3 { color:#F4F7FB; } .empty p,.group-label { color:#A4B4C8; }
 @media(max-width:900px) { .block-container { padding:1rem; } .page-header { padding:16px; } }
+
+/* Dashboard KPI and information-icon refinement */
+.kpi {
+  box-sizing:border-box; display:flex; flex-direction:column; align-items:stretch;
+  min-height:132px !important; height:100%; padding:17px 18px 16px !important;
+  border:1px solid #405873 !important; border-radius:15px !important;
+  background:linear-gradient(145deg,rgba(39,61,88,.98),rgba(29,46,69,.98)) !important;
+  box-shadow:0 8px 22px rgba(4,12,24,.18) !important;
+  transition:border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.kpi:hover { border-color:#6485A5 !important; box-shadow:0 11px 26px rgba(4,12,24,.24) !important; transform:translateY(-2px); }
+.kpi-label { display:flex; align-items:center; gap:8px; min-height:23px; color:#C0CDDC !important; font-size:.88rem; font-weight:600; line-height:1.35; }
+.kpi-label-text { min-width:0; }
+.kpi-info,.help-dot {
+  display:inline-flex !important; flex:0 0 17px; width:17px; height:17px;
+  align-items:center; justify-content:center; box-sizing:border-box;
+  border:1px solid #7895B2; border-radius:50%; background:rgba(112,151,185,.12);
+  color:#C7DFEF !important; font-family:Inter,system-ui,sans-serif; font-size:10px !important;
+  font-style:normal; font-weight:750; line-height:1; margin:0 !important;
+  cursor:help; vertical-align:middle; transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+.kpi-info:hover,.help-dot:hover { color:#FFFFFF !important; background:#426987; border-color:#A9CBE0; }
+.kpi-value { margin-top:9px; color:#F7FAFD !important; font-size:1.8rem !important; font-weight:800; letter-spacing:-.035em; line-height:1.12; }
+.kpi-sub { margin-top:auto; padding-top:9px; color:#A9BBD0 !important; font-size:.78rem; line-height:1.45; min-height:1.45em; }
+.kpi.accent { border-top:1px solid #58728F !important; }
+.section-title { display:flex; align-items:center; gap:8px; color:#F3F7FC !important; font-size:1rem; line-height:1.4; font-weight:750; }
+.section-title .help-dot { flex:0 0 17px; }
+.section-sub { margin-top:5px; color:#A9BBD0 !important; font-size:.84rem; line-height:1.45; }
+@media(max-width:900px) {
+  .kpi { min-height:126px !important; padding:15px !important; }
+  .kpi-value { font-size:1.6rem !important; }
+}
+@media(max-width:700px) {
+  [data-testid="stHorizontalBlock"]:has(.kpi) { flex-wrap:wrap !important; }
+  [data-testid="stHorizontalBlock"]:has(.kpi) > [data-testid="column"] { flex:1 1 calc(50% - .5rem) !important; width:auto !important; }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -282,7 +319,7 @@ def page_header(title, subtitle):
 def section_title(title, subtitle=None, tooltip=None):
     sub = f'<div class="section-sub">{esc(subtitle)}</div>' if subtitle else ""
     tip = tooltip or subtitle or title
-    st.markdown(f'<div class="section-title" title="{esc(tip)}">{esc(title)} <span class="help-dot" title="{esc(tip)}">ⓘ</span></div>{sub}', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-title">{esc(title)} <span class="help-dot" role="img" aria-label="More information: {esc(tip)}" title="{esc(tip)}">i</span></div>{sub}', unsafe_allow_html=True)
 
 
 def kpi_html(label, value, sub="", accent=False):
@@ -295,7 +332,8 @@ def kpi_html(label, value, sub="", accent=False):
     }
     tip = tips.get(label, sub or label)
     return (
-        f'<div class="{cls}" title="{esc(tip)}"><div class="kpi-label">{esc(label)} ⓘ</div>'
+        f'<div class="{cls}"><div class="kpi-label"><span class="kpi-label-text">{esc(label)}</span>'
+        f'<span class="kpi-info" role="img" aria-label="More information: {esc(tip)}" title="{esc(tip)}">i</span></div>'
         f'<div class="kpi-value">{esc(value)}</div>'
         f'<div class="kpi-sub">{esc(sub) if sub else "&nbsp;"}</div></div>'
     )
