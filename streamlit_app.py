@@ -35,6 +35,8 @@ GENIE_SPACE_ID = os.getenv("GENIE_SPACE_ID", "01f1ef13334e1edf96631f2a396972fb")
 
 # Shared Plotly configuration used by all charts.
 CHART_CONFIG = {"displaylogo": False}
+OVERTIME_LOW_MAX = 25.0
+OVERTIME_HIGH_MIN = 33.0
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID")
 
 # Design tokens: warm ivory + plum + amber
@@ -942,19 +944,28 @@ if page == "Dashboard":
                 st.info("No vessels have at least 10 modelled schedules in the current data snapshot.")
     with right:
         with st.container(border=True):
-            section_title("Employees by overtime level", "Share of shifts worked as overtime")
+            section_title(
+                "Employees by overtime level",
+                "Share of shifts worked as overtime · high is 33% or more",
+                tooltip=(
+                    "Low: below 25% of shifts. Moderate: 25% to below 33%. "
+                    "High: 33% or more of shifts worked as overtime."
+                ),
+            )
             bands = pd.DataFrame({
-                "level": ["Low (<25%)", "Moderate (25-50%)", "High (>50%)"],
+                "level": ["Low (<25%)", "Moderate (25–<33%)", "High (≥33%)"],
                 "employees": [
-                    int((emp["p"] < 25).sum()),
-                    int(((emp["p"] >= 25) & (emp["p"] <= 50)).sum()),
-                    int((emp["p"] > 50).sum()),
+                    int((emp["p"] < OVERTIME_LOW_MAX).sum()),
+                    int(((emp["p"] >= OVERTIME_LOW_MAX) & (emp["p"] < OVERTIME_HIGH_MIN)).sum()),
+                    int((emp["p"] >= OVERTIME_HIGH_MIN).sum()),
                 ],
             })
             fig = px.bar(bands, x="level", y="employees", text="employees", color="level",
                          color_discrete_sequence=[SKY_200, SKY_400, SKY_700])
             fig.update_traces(textposition="outside", textfont_color="#E8F1F8", cliponaxis=False, marker_line_width=0)
             fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title=None)
+            fig.update_yaxes(range=[0, max(12, int(bands["employees"].max()) + 4)], dtick=10)
+            fig.update_layout(height=390, margin=dict(l=8, r=18, t=28, b=52))
             st.plotly_chart(style_fig(fig, 390), use_container_width=True, key="dash_emp", config=CHART_CONFIG)
 
     # Operational highlights with context, using the same verified dashboard frames.
@@ -972,7 +983,7 @@ if page == "Dashboard":
         eligible_vessels.sort_values(["delay_rate", "late", "modelled_schedules"], ascending=[False, False, False]).iloc[0]
         if not eligible_vessels.empty else None
     )
-    high_overtime_count = int((emp["p"] > 50).sum()) if not emp.empty else 0
+    high_overtime_count = int((emp["p"] >= OVERTIME_HIGH_MIN).sum()) if not emp.empty else 0
     employee_count = int(len(emp))
     coverage_pct = (100.0 * modelled_sched / total_sched) if total_sched else 0.0
     highlights = [
@@ -986,9 +997,9 @@ if page == "Dashboard":
             ) if top_vessel is not None else f"No vessels meet the {MIN_VESSEL_SAMPLE}-schedule ranking threshold",
         ),
         (
-            "Employees above 50% overtime",
-            f"{high_overtime_count:,}",
-            f"{high_overtime_count:,} of {employee_count:,} employees exceed the high-overtime threshold",
+            "Employees with ≥33% overtime",
+            f"{high_overtime_count:,} of {employee_count:,}",
+            f"Employees with overtime on at least 33% of their shifts",
         ),
         (
             "Schedules not yet modelled",
