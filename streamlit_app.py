@@ -1043,71 +1043,77 @@ if page == "Dashboard":
             st.dataframe(employee_display, hide_index=True, use_container_width=True)
 
 elif page == "Employee Overtime":
-    page_header("Employee Overtime", "Predict whether an employee will work overtime on a given date and shift.")
+    page_header("Employee Overtime", "Review employee history and predict overtime for a selected date and shift.")
 
     employees = get_employee_list()
-    emp_map = {e["label"]: e for e in employees}
-    selected_label = st.selectbox(
+    employee_by_guid = {employee["user_guid"]: employee for employee in employees}
+    employee_ids = list(employee_by_guid.keys())
+
+    selected_guid = st.selectbox(
         "Employee",
-        list(emp_map.keys()),
+        employee_ids,
         index=None,
-        placeholder="Search by employee name or ID",
+        placeholder="Search and select an employee",
+        format_func=lambda guid: employee_by_guid[guid]["employee"],
+        key="overtime_employee_select",
     )
 
-    ideas = [
-        "How many overtime shifts happened each month?",
-        "Top 10 employees by overtime shifts",
-        "Overtime rate by day of week",
-    ]
-
-    if selected_label:
-        emp = emp_map[selected_label]
-        ideas = [
-            f"How many overtime shifts did {emp['employee']} (employee ID {emp['user_guid']}) work each month?",
-            "Overtime rate by day of week",
-            "Top 10 employees by overtime shifts",
-        ]
-
+    if selected_guid:
+        emp = employee_by_guid[selected_guid]
+        section_title(
+            "Employee details",
+            "Historical shift activity for the selected employee.",
+        )
         kpi_row([
-            ("Employee", emp["employee"], f"ID: {emp['user_guid']}"),
+            ("Employee", emp["employee"], f"Employee ID: {emp['user_guid']}"),
             ("Total shifts", f"{emp['total_shifts']:,}", f"{emp['first_date']} to {emp['last_date']}"),
-            ("Overtime shifts", f"{emp['overtime_shifts']:,}", "Historical"),
-            ("Overtime rate", f"{emp['overtime_pct']}%", "Of all shifts"),
+            ("Overtime shifts", f"{emp['overtime_shifts']:,}", "Historical overtime shifts"),
+            ("Historical overtime rate", f"{emp['overtime_pct']:.1f}%", "Overtime shifts / total shifts"),
         ])
 
         with st.container(border=True):
-            section_title("Prediction inputs")
+            section_title("Prediction inputs", "Choose the date and shift to evaluate.")
             c1, c2 = st.columns(2)
-            pred_date = c1.date_input("Work date", value=date.today())
-            shift = c2.number_input("Shift number", min_value=1, max_value=48, value=1, help="Valid range: 1-48")
+            pred_date = c1.date_input("Required overtime date", value=date.today(), key="overtime_prediction_date")
+            shift = c2.number_input(
+                "Shift number",
+                min_value=1,
+                max_value=48,
+                value=1,
+                step=1,
+                help="Select the shift to evaluate.",
+                key="overtime_prediction_shift",
+            )
 
-            is_weekend = pred_date.weekday() >= 5
             history = get_employee_history(emp["user_guid"], str(pred_date))
-
             if history:
-                rate = history["overtime_rate"]
-                k1, k2, k3 = st.columns(3)
-                k1.markdown(kpi_html("Previous work days", history["work_days"]), unsafe_allow_html=True)
-                k2.markdown(kpi_html("Previous overtime days", history["overtime_days"]), unsafe_allow_html=True)
-                k3.markdown(kpi_html("Previous overtime rate", f"{rate:.1%}"), unsafe_allow_html=True)
-
-                notes = [("Weekend shift" if is_weekend else "Weekday shift", "warn" if is_weekend else "neutral")]
-                if rate > 0.5:
-                    notes.append(("High overtime history", "risk"))
-                elif rate > 0.25:
-                    notes.append(("Moderate overtime history", "warn"))
-                else:
-                    notes.append(("Low overtime history", "info"))
-                if shift >= 8:
-                    notes.append((f"Shift {shift}: late-shift range", "warn"))
-                badges(notes)
-
-                run = st.button("Run prediction", type="primary", icon=":material/play_arrow:")
+                history_cols = st.columns(3)
+                history_cols[0].markdown(
+                    kpi_html("Previous work days", f"{history['work_days']:,}"),
+                    unsafe_allow_html=True,
+                )
+                history_cols[1].markdown(
+                    kpi_html("Previous overtime days", f"{history['overtime_days']:,}"),
+                    unsafe_allow_html=True,
+                )
+                history_cols[2].markdown(
+                    kpi_html("Previous overtime rate", f"{history['overtime_rate']:.1%}"),
+                    unsafe_allow_html=True,
+                )
+                run_prediction = st.button(
+                    "Run overtime prediction",
+                    type="primary",
+                    icon=":material/play_arrow:",
+                    key="run_employee_overtime_prediction",
+                )
             else:
-                run = False
-                st.info("No history found for this employee before the selected date. Choose a later date.")
+                run_prediction = False
+                st.info(
+                    "This employee has no recorded work history before the selected date. "
+                    "Choose a later date to generate a prediction."
+                )
 
-        if history and run:
+        if history and run_prediction:
             features = {
                 "previous_overtime_days": history["overtime_days"],
                 "previous_work_days": history["work_days"],
@@ -1119,73 +1125,94 @@ elif page == "Employee Overtime":
             }
             with st.spinner("Requesting prediction..."):
                 try:
-                    result = predict(OVERTIME_ENDPOINT, features)
-                    description = (
-                        "Likely to work overtime." if result == 1 else "Not expected to work overtime."
-                    )
-                    save_result("Employee Overtime", result, f"{emp['employee']} ({emp['user_guid'][:8]}): {description}")
-                    left, right = st.columns([3, 2])
-                    with left:
-                        result_panel(
-                            f"{emp['employee']} ({emp['user_guid'][:8]}) on {pred_date:%d %b %Y}, shift {shift}",
-                            result, description,
-                            f"Based on {history['work_days']} previous work days with "
-                            f"{history['overtime_days']} overtime days.",
-                            positive=(result == 1),
+                    raw_result = predict(OVERTIME_ENDPOINT, features)
+                    if raw_result not in (0, 1, 0.0, 1.0):
+                        raise ValueError(
+                            f"The overtime endpoint returned {raw_result!r}; "
+                            "the current UI expects a binary class (0 or 1). "
+                            "A probability chart requires the endpoint's probability output."
                         )
-                    with right:
-                        with st.container(border=True):
-                            section_title("Reference rates")
-                            rate_bar("Employee historical overtime", history["overtime_rate"] * 100)
-                            rate_bar("Typical weekend overtime" if is_weekend else "Typical weekday overtime",
-                                     50 if is_weekend else 15)
+                    prediction_class = int(raw_result)
+                    overtime_pct = 100.0 if prediction_class == 1 else 0.0
+                    no_overtime_pct = 100.0 - overtime_pct
+                    description = (
+                        "The model predicts that this employee will work overtime."
+                        if prediction_class == 1
+                        else "The model predicts that this employee will not work overtime."
+                    )
+                    save_result(
+                        "Employee Overtime",
+                        prediction_class,
+                        f"{emp['employee']} ({emp['user_guid'][:8]}): {description}",
+                    )
+
+                    st.markdown("---")
+                    section_title(
+                        "Prediction result",
+                        f"{emp['employee']} · {pred_date:%d %b %Y} · Shift {int(shift)}",
+                    )
+                    result_cols = st.columns([1, 1.2])
+                    with result_cols[0]:
+                        result_panel(
+                            f"{emp['employee']} ({emp['user_guid'][:8]})",
+                            prediction_class,
+                            description,
+                            (
+                                f"Based on {history['work_days']:,} previous work days, "
+                                f"including {history['overtime_days']:,} overtime days. "
+                                f"Historical overtime rate: {history['overtime_rate']:.1%}."
+                            ),
+                            positive=(prediction_class == 1),
+                        )
+                    with result_cols[1]:
+                        prediction_chart = pd.DataFrame({
+                            "Outcome": ["Overtime", "No overtime"],
+                            "Share": [overtime_pct, no_overtime_pct],
+                        })
+                        fig = px.pie(
+                            prediction_chart,
+                            names="Outcome",
+                            values="Share",
+                            hole=0.58,
+                            color="Outcome",
+                            color_discrete_map={
+                                "Overtime": "#D95B62",
+                                "No overtime": SKY_600,
+                            },
+                        )
+                        fig.update_traces(
+                            texttemplate="%{label}<br>%{value:.0f}%",
+                            textposition="outside",
+                            hovertemplate="%{label}: %{value:.0f}%<extra></extra>",
+                            marker=dict(line=dict(color="#17243A", width=2)),
+                        )
+                        fig.update_layout(
+                            height=330,
+                            showlegend=False,
+                            annotations=[{
+                                "text": "Predicted<br>class",
+                                "x": 0.5,
+                                "y": 0.5,
+                                "showarrow": False,
+                                "font": {"size": 15, "color": "#F4F7FB"},
+                            }],
+                        )
+                        st.plotly_chart(
+                            style_fig(fig, 330),
+                            use_container_width=True,
+                            key="employee_overtime_prediction_pie",
+                            config=CHART_CONFIG,
+                        )
+                    st.caption(
+                        "The pie chart shows the predicted class as a 100% / 0% outcome split. "
+                        "It is not a model confidence score. A true probability split can only "
+                        "be shown if the serving endpoint returns class probabilities."
+                    )
                 except Exception as error:
                     st.error("Prediction failed. See details below.")
                     st.exception(error)
     else:
-        with st.container(border=True):
-            section_title("Overtime rate distribution", "Number of employees by share of overtime shifts")
-            fig = px.histogram(employee_frame(), x="p", nbins=20, labels={"p": "Overtime rate (%)"})
-            fig.update_traces(marker_color=SKY_600, marker_line_color="#ffffff", marker_line_width=1)
-            fig.update_layout(yaxis_title="Employees", bargap=0.04)
-            st.plotly_chart(style_fig(fig, 300), use_container_width=True, key="ot_hist", config=CHART_CONFIG)
-
-        with st.container(border=True):
-            section_title(
-                "Employees",
-                f"Highest overtime first. High is {OVERTIME_HIGH_MIN:.0f}%+ of shifts; "
-                f"Low is under {OVERTIME_LOW_MAX:.0f}%.",
-            )
-            roster = employee_frame().copy()
-            roster["level"] = pd.cut(
-                roster["p"],
-                bins=[-float("inf"), OVERTIME_LOW_MAX, OVERTIME_HIGH_MIN, float("inf")],
-                right=False,
-                labels=["Low", "Moderate", "High"],
-            ).astype(str)
-            roster["employee_id"] = roster["user_guid"].astype(str).str[:8]
-            roster["active_period"] = (
-                roster["first_date"].astype(str) + " to " + roster["last_date"].astype(str)
-            )
-            st.dataframe(
-                roster.sort_values(["p", "o", "t"], ascending=[False, False, False])[
-                    ["employee", "employee_id", "level", "t", "o", "p", "active_period"]
-                ],
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "employee": "Employee",
-                    "employee_id": "ID",
-                    "level": "Overtime level",
-                    "t": st.column_config.NumberColumn("Shifts", format="%d"),
-                    "o": st.column_config.NumberColumn("Overtime shifts", format="%d"),
-                    "p": st.column_config.ProgressColumn(
-                        "Overtime rate", format="%.1f%%", min_value=0, max_value=100
-                    ),
-                    "active_period": "Active period",
-                },
-            )
-
+        st.info("Select an employee by name to view their details and run an overtime prediction.")
 
 elif page == "Vessel Delay":
     page_header("Vessel Delay", "Predict whether a scheduled vessel will arrive later than planned.")
