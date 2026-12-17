@@ -1015,6 +1015,33 @@ if page == "Dashboard":
                 unsafe_allow_html=True,
             )
 
+    high_overtime_employees = emp[emp["p"] >= OVERTIME_HIGH_MIN].copy()
+    high_overtime_employees = high_overtime_employees.sort_values(
+        ["p", "o", "t"], ascending=[False, False, False]
+    )
+    with st.expander(f"View high-overtime employees ({len(high_overtime_employees)})"):
+        if high_overtime_employees.empty:
+            st.info("No employees currently meet the high-overtime threshold.")
+        else:
+            employee_display = high_overtime_employees[
+                ["employee", "user_guid", "t", "o", "p", "first_date", "last_date"]
+            ].rename(columns={
+                "employee": "Employee",
+                "user_guid": "Employee ID",
+                "t": "Shifts",
+                "o": "Overtime shifts",
+                "p": "Overtime %",
+                "first_date": "First shift",
+                "last_date": "Last shift",
+            })
+            employee_display["Overtime %"] = employee_display["Overtime %"].map(lambda value: f"{value:.1f}%")
+            employee_display["Active period"] = (
+                employee_display.pop("First shift").astype(str)
+                + " to "
+                + employee_display.pop("Last shift").astype(str)
+            )
+            st.dataframe(employee_display, hide_index=True, use_container_width=True)
+
 elif page == "Employee Overtime":
     page_header("Employee Overtime", "Predict whether an employee will work overtime on a given date and shift.")
 
