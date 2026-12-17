@@ -130,23 +130,43 @@ def dashboard_vessel_frame() -> pd.DataFrame:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def dashboard_employee_frame() -> pd.DataFrame:
-    # Employee population is derived only from user_guid values present in
-    # overtime_worker_shift. No employee master/profile table is joined.
+    # Build overtime metrics from shift facts, then enrich with the employee
+    # master for readable names. Keep the fact-table population authoritative.
     sql = f"""
+    WITH employee_overtime AS (
+      SELECT
+        user_guid,
+        COUNT(*) AS total_shifts,
+        SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) AS overtime_shifts,
+        CASE WHEN COUNT(*) > 0
+             THEN 100.0 * SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) / COUNT(*)
+             ELSE 0 END AS overtime_pct,
+        CAST(MIN(work_date) AS STRING) AS first_date,
+        CAST(MAX(work_date) AS STRING) AS last_date
+      FROM {DB}.overtime_worker_shift
+      WHERE user_guid IS NOT NULL
+        AND TRIM(user_guid) <> ''
+      GROUP BY user_guid
+    ),
+    employee_names AS (
+      SELECT
+        user_guid,
+        MAX(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), '')) AS employee
+      FROM {DB}.tbl_user_info
+      WHERE user_guid IS NOT NULL
+      GROUP BY user_guid
+    )
     SELECT
-      user_guid,
-      user_guid AS employee,
-      COUNT(*) AS total_shifts,
-      SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) AS overtime_shifts,
-      CASE WHEN COUNT(*) > 0
-           THEN 100.0 * SUM(CASE WHEN overtime_label = 1 THEN 1 ELSE 0 END) / COUNT(*)
-           ELSE 0 END AS overtime_pct,
-      CAST(MIN(work_date) AS STRING) AS first_date,
-      CAST(MAX(work_date) AS STRING) AS last_date
-    FROM {DB}.overtime_worker_shift
-    WHERE user_guid IS NOT NULL
-      AND TRIM(user_guid) <> ''
-    GROUP BY user_guid
+      o.user_guid,
+      COALESCE(n.employee, o.user_guid) AS employee,
+      o.total_shifts,
+      o.overtime_shifts,
+      o.overtime_pct,
+      o.first_date,
+      o.last_date
+    FROM employee_overtime o
+    LEFT JOIN employee_names n
+      ON o.user_guid = n.user_guid
     """
     df = _statement_frame(sql)
     for col in ("total_shifts", "overtime_shifts", "overtime_pct"):
